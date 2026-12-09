@@ -14,7 +14,7 @@ from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
 
 from airglove_driver.convert import FINGER_COUNT
-from airglove_driver.topics import SIDES, haptics_topic
+from airglove_driver.topics import DEFAULT_PAIR, SIDES, haptics_topic
 from airglove_msgs.msg import Haptics
 
 DRIVER_WAIT_S = 2.0
@@ -31,7 +31,12 @@ class HapticsKeyboard(Node):
         if self._side not in SIDES:
             self.destroy_node()
             raise ValueError(f'side 는 left|right: {self._side!r}')
-        self._pub = self.create_publisher(Haptics, haptics_topic(self._side), 10)
+        self.declare_parameter('pair', DEFAULT_PAIR)
+        pair = self.get_parameter('pair').value
+        if pair < 1:
+            self.destroy_node()
+            raise ValueError(f'pair 는 1 이상: {pair}')
+        self._pub = self.create_publisher(Haptics, haptics_topic(self._side, pair), 10)
 
     def send(self, level: int, log: bool = True) -> None:
         self._pub.publish(Haptics(strength=[level] * FINGER_COUNT))

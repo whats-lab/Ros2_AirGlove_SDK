@@ -36,14 +36,19 @@ def generate_launch_description() -> LaunchDescription:
         ),
         DeclareLaunchArgument(
             'input_namespace',
-            default_value='/airglove',
-            description='{ns}/{side}/joints 를 구독 (다른 HandJoints 소스면 바꾼다)',
+            default_value='',
+            description=(
+                '{ns}/{side}/joints 를 구독. 비우면 /airglove/pair{N} '
+                '(다른 HandJoints 소스면 바꾼다)'
+            ),
         ),
         DeclareLaunchArgument(
             'driver', default_value='true', description='airglove_driver 도 띄울지'
         ),
         DeclareLaunchArgument(
-            'pair', default_value='1', description='Spine pair (driver:=true 일 때)'
+            'pair',
+            default_value='1',
+            description='Spine pair. 페어마다 이 launch 를 따로 띄운다 (driver 는 그 pair 만)',
         ),
         *[
             DeclareLaunchArgument(name, default_value=default, description='driver:=true 일 때')
@@ -68,10 +73,11 @@ def generate_launch_description() -> LaunchDescription:
             Node(
                 package='airglove_retargeting',
                 executable='airglove_retargeting',
-                name='airglove_retargeting',
+                name=['airglove_retargeting_pair', LaunchConfiguration('pair')],
                 output='screen',
                 parameters=[
                     {
+                        'pair': LaunchConfiguration('pair'),
                         'hand_type': LaunchConfiguration('hand_type'),
                         'retarget': LaunchConfiguration('retarget'),
                         'robot_urdf': LaunchConfiguration('robot_urdf'),

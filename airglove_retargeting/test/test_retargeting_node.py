@@ -96,3 +96,26 @@ def test_left_glove_on_right_model_uses_right_urdf():
     assert joints and set(n._ctrl['left'].joint_names) <= set(joints)
     n.destroy_node()
     rclpy.shutdown()
+
+
+@pytest.mark.parametrize(
+    'args, joints, out',
+    [
+        ([], '/airglove/pair1/right/joints', '/airglove/pair1/joint_states'),
+        (['-p', 'pair:=2'], '/airglove/pair2/right/joints', '/airglove/pair2/joint_states'),
+        (
+            ['-p', 'pair:=2', '-p', 'input_namespace:=/other'],
+            '/other/right/joints',
+            '/airglove/pair2/joint_states',
+        ),
+    ],
+)
+def test_pair_selects_input_and_output_topics(args, joints, out):
+    rclpy.init(args=['--ros-args', *args])
+    try:
+        node = RetargetingNode()
+        assert node._pub['right'].topic_name == out
+        assert [s.topic_name for s in node.subscriptions] == [joints]
+        node.destroy_node()
+    finally:
+        rclpy.shutdown()

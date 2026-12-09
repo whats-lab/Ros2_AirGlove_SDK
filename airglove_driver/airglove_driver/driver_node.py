@@ -8,19 +8,20 @@ from typing import TYPE_CHECKING
 import rclpy
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.duration import Duration
-from rclpy.executors import ExternalShutdownException
+from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 from rclpy.impl.implementation_singleton import rclpy_implementation
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 
 from airglove_driver import convert
 from airglove_driver.topics import (
-    ALARM_TOPIC,
+    DEFAULT_PAIR,
     SIDES,
-    STATUS_TOPIC,
+    alarm_topic,
     haptics_result_topic,
     haptics_topic,
     joints_topic,
+    status_topic,
     wrist_topic,
 )
 from airglove_msgs.msg import (
@@ -58,15 +59,30 @@ def make_client(listen_port: int, spine_port: int, pair: int) -> 'airglove_clien
     return airglove_client.Client('127.0.0.1', listen_port, '127.0.0.1', spine_port, pair=pair)
 
 
+def check_pair(value) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f'pair 는 1 이상의 정수: {value!r}')
+    return value
+
+
+def parse_pairs(value) -> list[int]:
+    pairs = [check_pair(value)] if isinstance(value, int) else [check_pair(p) for p in value]
+    if not pairs or len(set(pairs)) != len(pairs):
+        raise ValueError(f'pair 는 비어 있거나 중복될 수 없다: {value!r}')
+    return pairs
+
+
 class AirGloveDriver(Node):
 
     def __init__(
-        self, client_factory: Callable[[int, int, int], 'airglove_client.Client'] = make_client
+        self,
+        pair: int = DEFAULT_PAIR,
+        client_factory: Callable[[int, int, int], 'airglove_client.Client'] = make_client,
     ):
-        super().__init__('airglove_driver')
+        pair = check_pair(pair)
+        super().__init__(f'airglove_driver_pair{pair}')
         self.declare_parameter('listen_port', 4040)
         self.declare_parameter('spine_port', 4042)
-        self.declare_parameter('pair', 1)
         self.declare_parameter('publish_hz', 120.0, ParameterDescriptor(dynamic_typing=True))
         self.declare_parameter('haptics_timeout', 1.0, ParameterDescriptor(dynamic_typing=True))
 
@@ -79,7 +95,7 @@ class AirGloveDriver(Node):
         self._haptics_timeout = float(_p('haptics_timeout'))
         if self._haptics_timeout < 0:
             raise ValueError(f'haptics_timeout 은 0 이상(0 = 끔): {self._haptics_timeout}')
-        self._pair = int(_p('pair'))
+        self._pair = pair
         self._client = client_factory(int(_p('listen_port')), int(_p('spine_port')), self._pair)
         self._hand_seq = {s: None for s in SIDES}
         self._wrist_seq = {s: None for s in SIDES}
@@ -93,20 +109,21 @@ class AirGloveDriver(Node):
         self._orphan_ticks = {s: 0 for s in SIDES}
 
         self._joints_pub = {
-            s: self.create_publisher(HandJoints, joints_topic(s), SENSOR_QOS) for s in SIDES
+            s: self.create_publisher(HandJoints, joints_topic(s, pair), SENSOR_QOS) for s in SIDES
         }
         self._wrist_pub = {
-            s: self.create_publisher(WristOrientation, wrist_topic(s), SENSOR_QOS) for s in SIDES
-        }
-        self._result_pub = {
-            s: self.create_publisher(HapticsResult, haptics_result_topic(s), EVENT_QOS)
+            s: self.create_publisher(WristOrientation, wrist_topic(s, pair), SENSOR_QOS)
             for s in SIDES
         }
-        self._status_pub = self.create_publisher(DeviceStatus, STATUS_TOPIC, EVENT_QOS)
-        self._alarm_pub = self.create_publisher(Alarm, ALARM_TOPIC, EVENT_QOS)
+        self._result_pub = {
+            s: self.create_publisher(HapticsResult, haptics_result_topic(s, pair), EVENT_QOS)
+            for s in SIDES
+        }
+        self._status_pub = self.create_publisher(DeviceStatus, status_topic(pair), EVENT_QOS)
+        self._alarm_pub = self.create_publisher(Alarm, alarm_topic(pair), EVENT_QOS)
         for s in SIDES:
             self.create_subscription(
-                Haptics, haptics_topic(s), lambda m, s=s: self._on_haptics(s, m), EVENT_QOS
+                Haptics, haptics_topic(s, pair), lambda m, s=s: self._on_haptics(s, m), EVENT_QOS
             )
 
         self.create_timer(1.0 / publish_hz, self._poll)
@@ -240,7 +257,10 @@ class AirGloveDriver(Node):
         if not rclpy.ok():
             return
         for side in SIDES:
-            orphaned = any(self._haptics[side]) and self.count_publishers(haptics_topic(side)) == 0
+            orphaned = (
+                any(self._haptics[side])
+                and self.count_publishers(haptics_topic(side, self._pair)) == 0
+            )
             self._orphan_ticks[side] = self._orphan_ticks[side] + 1 if orphaned else 0
             if self._orphan_ticks[side] >= ORPHAN_TICKS:
                 self.get_logger().warn(f'[{side}] 햅틱 발행자가 사라져 진동을 끈다')
@@ -283,19 +303,52 @@ class AirGloveDriver(Node):
             super().destroy_node()
 
 
+def read_pairs() -> list[int]:
+    node = Node('airglove_driver', automatically_declare_parameters_from_overrides=True)
+    try:
+        value = node.get_parameter_or('pair', rclpy.Parameter('pair', value=DEFAULT_PAIR)).value
+        return parse_pairs(value)
+    finally:
+        node.destroy_node()
+
+
+def start_drivers(
+    pairs: Sequence[int],
+    client_factory: Callable[[int, int, int], 'airglove_client.Client'] = make_client,
+) -> list[AirGloveDriver]:
+    nodes = []
+    for pair in pairs:
+        try:
+            nodes.append(AirGloveDriver(pair, client_factory))
+        except ValueError:
+            for node in nodes:
+                node.destroy_node()
+            raise
+        except Exception:
+            rclpy.logging.get_logger('airglove_driver').error(
+                f'pair {pair} 를 시작하지 못해 건너뜀\n{traceback.format_exc()}'
+            )
+    if not nodes:
+        raise RuntimeError(f'시작한 pair 가 없음: {list(pairs)}')
+    return nodes
+
+
 def main(args: list[str] | None = None) -> None:
     rclpy.init(args=args)
-    node = None
+    nodes = []
     try:
-        node = AirGloveDriver()
-        rclpy.spin(node)
+        nodes = start_drivers(read_pairs())
+        executor = SingleThreadedExecutor()
+        for node in nodes:
+            executor.add_node(node)
+        executor.spin()
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     except rclpy_implementation.RCLError:
         if rclpy.ok():
             raise
     finally:
-        if node is not None:
+        for node in nodes:
             node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()

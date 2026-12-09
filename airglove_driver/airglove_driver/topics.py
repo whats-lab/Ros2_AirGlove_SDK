@@ -1,25 +1,34 @@
 SIDES = ('left', 'right')
 NAMESPACE = '/airglove'
+DEFAULT_PAIR = 1
 
 
-def joints_topic(side: str) -> str:
-    return f'{NAMESPACE}/{side}/joints'
+def namespace(pair: int = DEFAULT_PAIR) -> str:
+    return f'{NAMESPACE}/pair{pair}'
 
 
-def wrist_topic(side: str) -> str:
-    return f'{NAMESPACE}/{side}/wrist'
+def joints_topic(side: str, pair: int = DEFAULT_PAIR) -> str:
+    return f'{namespace(pair)}/{side}/joints'
 
 
-def haptics_topic(side: str) -> str:
-    return f'{NAMESPACE}/{side}/haptics'
+def wrist_topic(side: str, pair: int = DEFAULT_PAIR) -> str:
+    return f'{namespace(pair)}/{side}/wrist'
 
 
-def haptics_result_topic(side: str) -> str:
-    return f'{NAMESPACE}/{side}/haptics_result'
+def haptics_topic(side: str, pair: int = DEFAULT_PAIR) -> str:
+    return f'{namespace(pair)}/{side}/haptics'
 
 
-STATUS_TOPIC = f'{NAMESPACE}/status'
-ALARM_TOPIC = f'{NAMESPACE}/alarm'
+def haptics_result_topic(side: str, pair: int = DEFAULT_PAIR) -> str:
+    return f'{namespace(pair)}/{side}/haptics_result'
+
+
+def status_topic(pair: int = DEFAULT_PAIR) -> str:
+    return f'{namespace(pair)}/status'
+
+
+def alarm_topic(pair: int = DEFAULT_PAIR) -> str:
+    return f'{namespace(pair)}/alarm'
 
 
 def wrist_frame(side: str) -> str:

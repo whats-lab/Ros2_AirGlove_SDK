@@ -25,6 +25,7 @@ def _launch_setup(context):
 
     with open(urdf_path, 'r') as f:
         robot_desc = absolute_mesh_uris(f.read(), os.path.dirname(urdf_path))
+    joint_states = [('joint_states', f'/airglove/pair{int(config["pair"])}/joint_states')]
 
     nodes = [
         Node(
@@ -32,6 +33,7 @@ def _launch_setup(context):
             executable='robot_state_publisher',
             output='screen',
             parameters=[{'robot_description': robot_desc}],
+            remappings=joint_states,
         ),
     ]
     if config['gui'] == 'true':
@@ -40,6 +42,7 @@ def _launch_setup(context):
                 package='joint_state_publisher_gui',
                 executable='joint_state_publisher_gui',
                 output='screen',
+                remappings=joint_states,
             )
         )
     if config['rviz'] == 'true':
@@ -71,6 +74,11 @@ def generate_launch_description() -> LaunchDescription:
                 default_value='right',
                 choices=['left', 'right'],
                 description='Hand side (left / right)',
+            ),
+            DeclareLaunchArgument(
+                'pair',
+                default_value='1',
+                description='/airglove/pair{N}/joint_states 를 표시 (retargeting 의 pair)',
             ),
             DeclareLaunchArgument(
                 'urdf',

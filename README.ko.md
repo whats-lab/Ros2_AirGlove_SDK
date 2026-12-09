@@ -30,15 +30,17 @@ Spine 은 PC 당 클라이언트 하나(UDP 4040)에만 보내므로 `airglove_d
 
 ## 토픽
 
+모든 토픽은 Spine 페어별로 `/airglove/pair{N}` 아래에 있습니다(`N` = `pair`, 생략하면 1). 예: `/airglove/pair1/right/joints`.
+
 | 토픽 | 타입 | 방향 | 설명 |
 |---|---|---|---|
-| `/airglove/{left,right}/joints` | `airglove_msgs/HandJoints` | 드라이버 → | 새 손 프레임마다. 초당 `publish_hz`(120)번 확인합니다. 26 × `[qx qy qz qw px py pz radius]`, 손목 기준, m, OpenXR 관절 순서·축. `valid[26]` |
-| `/airglove/{left,right}/wrist` | `airglove_msgs/WristOrientation` | 드라이버 → | Spine 이 보내는 손등 IMU 원시 quat(`[y, x, z, -w]`). 손목 자세가 아님 |
-| `/airglove/status` | `airglove_msgs/DeviceStatus` | 드라이버 → | 1 Hz: 글러브 연결, Spine 프로토콜(3), heartbeat 경과 |
-| `/airglove/alarm` | `airglove_msgs/Alarm` | 드라이버 → | `RESTART`, `ATLAS_DEVICE_ERROR` |
-| `/airglove/{left,right}/haptics` | `airglove_msgs/Haptics` | → 드라이버 | 세기 5개(엄지..새끼), 0 끔 · 1 약 · 2 중 · 3 강 |
-| `/airglove/{left,right}/haptics_result` | `airglove_msgs/HapticsResult` | 드라이버 → | 마지막 햅틱 명령 결과 |
-| `/joint_states` | `sensor_msgs/JointState` | 리타게팅 → | 로봇 손 관절. `hand_type:=both` 면 `/{side}_hand/joint_states` |
+| `/airglove/pair{N}/{left,right}/joints` | `airglove_msgs/HandJoints` | 드라이버 → | 새 손 프레임마다. 초당 `publish_hz`(120)번 확인합니다. 26 × `[qx qy qz qw px py pz radius]`, 손목 기준, m, OpenXR 관절 순서·축. `valid[26]` |
+| `/airglove/pair{N}/{left,right}/wrist` | `airglove_msgs/WristOrientation` | 드라이버 → | Spine 이 보내는 손등 IMU 원시 quat(`[y, x, z, -w]`). 손목 자세가 아님 |
+| `/airglove/pair{N}/status` | `airglove_msgs/DeviceStatus` | 드라이버 → | 1 Hz: 글러브 연결, Spine 프로토콜(3), heartbeat 경과 |
+| `/airglove/pair{N}/alarm` | `airglove_msgs/Alarm` | 드라이버 → | `RESTART`, `ATLAS_DEVICE_ERROR` |
+| `/airglove/pair{N}/{left,right}/haptics` | `airglove_msgs/Haptics` | → 드라이버 | 세기 5개(엄지..새끼), 0 끔 · 1 약 · 2 중 · 3 강 |
+| `/airglove/pair{N}/{left,right}/haptics_result` | `airglove_msgs/HapticsResult` | 드라이버 → | 마지막 햅틱 명령 결과 |
+| `/airglove/pair{N}/joint_states` | `sensor_msgs/JointState` | 리타게팅 → | 로봇 손 관절. `hand_type:=both` 면 `/airglove/pair{N}/{side}_hand/joint_states` |
 
 진동시키는 동안에는 `Haptics` 를 계속 발행해 주세요. 드라이버는 `haptics_timeout`(1초) 동안 명령이
 없으면 0 을 보냅니다(`0` 이면 0 을 보낼 때까지 마지막 명령을 유지합니다). 또 그 햅틱 토픽에 발행하는
@@ -100,16 +102,19 @@ ros2 launch airglove_retargeting retargeting.launch.py                 # 드라�
 ros2 launch airglove_retargeting retargeting.launch.py hand_type:=both
 ros2 launch airglove_retargeting retargeting.launch.py driver:=false   # 리타게팅만
 ros2 launch airglove_driver driver.launch.py                           # 드라이버만
-ros2 run airglove_driver haptics_keyboard --ros-args -p side:=left     # 햅틱 테스트 (키 0-3)
+ros2 launch airglove_retargeting retargeting.launch.py pair:=2         # Spine 페어 2 (생략하면 1)
+ros2 launch airglove_driver driver.launch.py "pair:=[1,3]"            # 여러 페어: 드라이버 하나로 전부 ...
+ros2 launch airglove_retargeting retargeting.launch.py pair:=3 retarget:=dex:robotis robot_urdf:=robotis_hx5_d20 driver:=false  # ... 페어마다 리타게팅, 손은 각자
+ros2 run airglove_driver haptics_keyboard --ros-args -p side:=left     # 햅틱 테스트 (키 0-3, 페어 2는 -p pair:=2)
 ros2 launch airglove_retargeting hand_view.launch.py gui:=false        # rviz (기본 orca_hand_v2 오른손)
 ros2 launch airglove_retargeting hand_view.launch.py model:=robotis_hx5_d20   # geort:hx5_right·dex:robotis 를 rviz 로
 ros2 launch airglove_retargeting hand_view.launch.py urdf:=/path/to/hand.urdf  # 임의의 URDF
 ros2 run airglove_retargeting safety_gate --ros-args -p robot_description:="$(cat hand.urdf)"
 ```
 
-`hand_type:=both` 는 `/{side}_hand/joint_states` 로 나눠 발행합니다. `hand_view` 는 `/joint_states` 로 한 손만
-보여 주므로, 한쪽을 보려면 relay 해 주세요(패키지 `ros-jazzy-topic-tools`):
-`ros2 run topic_tools relay /left_hand/joint_states /joint_states` 와 `hand_view.launch.py gui:=false`.
+`hand_view` 는 `/airglove/pair{N}/joint_states`(`pair:=N`, 기본 1)로 한 손을 보여 줍니다. `hand_type:=both` 는
+`/airglove/pair{N}/{side}_hand/joint_states` 로 나눠 발행하므로, 한쪽을 보려면 relay 해 주세요(패키지 `ros-jazzy-topic-tools`):
+`ros2 run topic_tools relay /airglove/pair1/left_hand/joint_states /airglove/pair1/joint_states` 와 `hand_view.launch.py gui:=false`.
 `hand_view` 의 `side` 는 로봇 손 쪽입니다. `geort:orca_right` 면 왼손 글러브여도 `right` 입니다.
 `hand_view` 의 `model` 은 dexhand-description 의 손 폴더 이름입니다(`orca_hand_v2`, `allegro_hand`, `tesollo_dg5f`, ...).
 모든 손은 브라우저에서도 [whats-lab.github.io/whatslab-sdk](https://whats-lab.github.io/whatslab-sdk/) 로 미리 볼 수 있습니다.
@@ -118,11 +123,16 @@ ros2 run airglove_retargeting safety_gate --ros-args -p robot_description:="$(ca
 기준, `{side}` = left/right). 손의 원본 메시는 처음 한 번 사용자 캐시로 받습니다(`dexhand_description.hand_dir`, `dexhand-fetch <model>` 과 같음, 실패하면 rviz 에 메시 없이 표시). 상대 메시 경로는 `file://` URI 로 바꿔 넘기고, rviz(`rviz:=false` 면 생략)는 URDF 루트
 링크를 fixed frame 으로 하는 공통 설정 하나를 씁니다. `retargeting.launch.py` 는 `driver:=true` 일 때 아래 드라이버
 파라미터(`pair`, `listen_port`, `spine_port`, `publish_hz`, `haptics_timeout`)도 받습니다.
+`pair` 는 연결할 Spine 페어입니다(생략하면 1). Spine 은 모든 페어를 포트 하나(`listen_port`)로 보내고 그 포트는 PC 에서 한
+프로세스만 받을 수 있으므로, 여러 페어는 드라이버 하나가 같이 맡습니다: `driver.launch.py pair:=[1,3]` 은 페어마다 노드를
+띄우고(`airglove_driver_pair1`, `airglove_driver_pair3`), 시작에 실패한 페어는 로그를 남기고 건너뛰며 나머지는 계속 돕니다.
+리타게팅은 페어마다 `retargeting.launch.py pair:=N driver:=false` 를 따로 띄우고 각자 `retarget`, `robot_urdf` 를 줍니다(노드
+`airglove_retargeting_pair{N}`). 같은 PC 에서 드라이버를 하나 더 띄우거나 ROS 밖 AirGlove 앱을 함께 붙이면 `bind ... failed` 로 실패합니다.
 
 | 노드 | 파라미터 |
 |---|---|
-| `airglove_driver` | `pair`(1), `listen_port`(4040), `spine_port`(4042), `publish_hz`(120, 새 프레임 확인 주기), `haptics_timeout`(1.0 s, 0 = 끔; haptics_keyboard 재전송 주기인 0.3 s 보다 길게) |
-| `airglove_retargeting` | `hand_type`(`left`\|`right`\|`both`), `retarget` (`geort:orca_right`), `robot_urdf`(리타게팅 대상이 아닌 관절 0 채움), `input_namespace`(`/airglove`) |
+| `airglove_driver` | `pair`(1, 또는 `[1,3]` 같은 목록), `listen_port`(4040), `spine_port`(4042), `publish_hz`(120, 새 프레임 확인 주기), `haptics_timeout`(1.0 s, 0 = 끔; haptics_keyboard 재전송 주기인 0.3 s 보다 길게) |
+| `airglove_retargeting` | `hand_type`(`left`\|`right`\|`both`), `retarget` (`geort:orca_right`), `robot_urdf`(리타게팅 대상이 아닌 관절 0 채움), `pair`(1), `input_namespace`(비우면 `/airglove/pair{N}`) |
 | `safety_gate` | `robot_description`(필수), `limits_override`, `timeout`(0.2 s), `output_hz`(100), `enable_deadman`(false) — sub `~/command_raw` → pub `~/command_safe`; srv `~/estop`, `~/reset`; sub `~/enable` |
 
 `safety_gate` 는 방어 층 중 하나일 뿐 마지막이 아닙니다 — 최종 권한은 하드웨어 비상정지와 모터 한계에 있습니다. 게이트가 드라이버 명령 토픽의 유일한 발행자여야 합니다(우회 금지). ros2_control 드라이버면 그 명령 한계가 위치·속도를 강제하고 게이트는 watchdog·deadman·비상정지를 더하며, 그 밖의 드라이버면 게이트가 clamp 까지 맡습니다.
@@ -138,7 +148,7 @@ Spine **3.0.0**(OSC 프로토콜 3), AirGlove-Client 1.0.0 을 씁니다. Spine 
 | 0.1.0 | 지금 |
 |---|---|
 | `atlas_hand.launch.py` | `airglove_retargeting retargeting.launch.py` |
-| 햅틱 `/{left,right}_hand/haptic` 의 `Int32MultiArray`, `…/haptic/off` 의 `Empty` | `/airglove/{left,right}/haptics` 의 `airglove_msgs/Haptics` (모두 0 = 끔) |
+| 햅틱 `/{left,right}_hand/haptic` 의 `Int32MultiArray`, `…/haptic/off` 의 `Empty` | `/airglove/pair{N}/{left,right}/haptics` 의 `airglove_msgs/Haptics` (모두 0 = 끔) |
 | `input_source:=meta_quest`(Quest 손 입력), 사람 손 TF | 없어졌습니다 — 직접 만든 브리지에서 `airglove_msgs/HandJoints` 를 발행하세요 |
 | `atlas_arm_teleop` / `arm_teleop.launch.py` | 없어졌습니다 — 0.1.0 을 계속 쓰세요 |
 | 파라미터 `robot_config`, `server_port`, `osc_port` | `retarget`, `listen_port`. `osc_port`(Quest)는 없어졌습니다 |

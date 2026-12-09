@@ -47,7 +47,8 @@ class RetargetingNode(Node):
         self.declare_parameter('hand_type', 'right')
         self.declare_parameter('retarget', DEFAULT_RETARGET)
         self.declare_parameter('robot_urdf', DEFAULT_URDF)
-        self.declare_parameter('input_namespace', '/airglove')
+        self.declare_parameter('pair', 1)
+        self.declare_parameter('input_namespace', '')
 
         def _p(name):
             return self.get_parameter(name).value
@@ -61,11 +62,15 @@ class RetargetingNode(Node):
         self._ctrl = {s: HandRetargeter(cfg, side=s, urdf_root=root) for s in self._sides}
         self._all_joints = {s: self._urdf_joints(str(_p('robot_urdf')), s) for s in self._sides}
 
-        ns = str(_p('input_namespace')).rstrip('/')
+        pair = int(_p('pair'))
+        if pair < 1:
+            raise ValueError(f'pair 는 1 이상: {pair}')
+        out = f'/airglove/pair{pair}'
+        ns = str(_p('input_namespace')).rstrip('/') or out
         topic = (
-            (lambda s: f'/{s}_hand/joint_states')
+            (lambda s: f'{out}/{s}_hand/joint_states')
             if hand_type == 'both'
-            else (lambda s: '/joint_states')
+            else (lambda s: f'{out}/joint_states')
         )
         self._pub = {s: self.create_publisher(JointState, topic(s), 10) for s in self._sides}
         for s in self._sides:

@@ -6,7 +6,9 @@ from launch_ros.actions import Node
 
 def generate_launch_description() -> LaunchDescription:
     args = [
-        DeclareLaunchArgument('pair', default_value='1', description='Spine pair'),
+        DeclareLaunchArgument(
+            'pair', default_value='1', description='Spine pair: 2 또는 [1,2] (pair 마다 노드)'
+        ),
         DeclareLaunchArgument('listen_port', default_value='4040'),
         DeclareLaunchArgument('spine_port', default_value='4042'),
         DeclareLaunchArgument('publish_hz', default_value='120.0'),
@@ -22,7 +24,6 @@ def generate_launch_description() -> LaunchDescription:
             Node(
                 package='airglove_driver',
                 executable='airglove_driver',
-                name='airglove_driver',
                 output='screen',
                 parameters=[
                     {

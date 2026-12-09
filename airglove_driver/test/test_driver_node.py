@@ -51,10 +51,11 @@ def test_client_error_in_poll_is_logged_not_raised(driver):
     node._poll()
 
 
-def test_haptics_keyboard_rejects_unknown_side():
+@pytest.mark.parametrize('param', ['side:=l', 'pair:=0'])
+def test_haptics_keyboard_rejects_bad_params(param):
     from airglove_driver.haptics_keyboard import HapticsKeyboard
 
-    rclpy.init(args=['--ros-args', '-p', 'side:=l'])
+    rclpy.init(args=['--ros-args', '-p', param])
     try:
         with pytest.raises(ValueError):
             HapticsKeyboard()
@@ -212,3 +213,121 @@ def test_failed_stop_send_is_retried(recording):
     node._sent_at['left'] -= RESEND_S
     node._poll()
     assert client.sent == [(0, (3,) * 5), (0, (0,) * 5)]
+
+
+def test_haptics_keyboard_publishes_to_its_pair():
+    from airglove_driver.haptics_keyboard import HapticsKeyboard
+
+    rclpy.init(args=['--ros-args', '-p', 'side:=right', '-p', 'pair:=2'])
+    try:
+        node = HapticsKeyboard()
+        assert node._pub.topic_name == '/airglove/pair2/right/haptics'
+        node.destroy_node()
+    finally:
+        rclpy.shutdown()
+
+
+def test_default_pair_is_one(recording):
+    node, _ = recording
+    assert node.get_name() == 'airglove_driver_pair1'
+    assert node._joints_pub['left'].topic_name == '/airglove/pair1/left/joints'
+    assert node._status_pub.topic_name == '/airglove/pair1/status'
+
+
+def test_pair_selects_client_node_name_and_topics():
+    opened = []
+    rclpy.init()
+    try:
+        node = AirGloveDriver(2, lambda *a: opened.append(a) or _RecordingClient())
+        assert [a[2] for a in opened] == [2]
+        assert node.get_name() == 'airglove_driver_pair2'
+        assert node._joints_pub['right'].topic_name == '/airglove/pair2/right/joints'
+        node.destroy_node()
+    finally:
+        rclpy.shutdown()
+
+
+@pytest.mark.parametrize('pair', [0, -1, True])
+def test_bad_pair_is_rejected_before_opening_client(pair):
+    opened = []
+    rclpy.init()
+    try:
+        with pytest.raises(ValueError):
+            AirGloveDriver(pair, lambda *_: opened.append(1))
+    finally:
+        rclpy.shutdown()
+    assert not opened
+
+
+@pytest.mark.parametrize(
+    'args, pairs',
+    [([], [1]), (['-p', 'pair:=3'], [3]), (['-p', 'pair:=[1, 2]'], [1, 2])],
+)
+def test_read_pairs_from_parameters(args, pairs):
+    from airglove_driver.driver_node import read_pairs
+
+    rclpy.init(args=['--ros-args', *args])
+    try:
+        assert read_pairs() == pairs
+    finally:
+        rclpy.shutdown()
+
+
+@pytest.mark.parametrize('value', [0, [], [1, 1], [1, 0]])
+def test_bad_pair_list_is_rejected(value):
+    from airglove_driver.driver_node import parse_pairs
+
+    with pytest.raises(ValueError):
+        parse_pairs(value)
+
+
+def test_each_pair_gets_its_own_node_and_client():
+    from airglove_driver.driver_node import start_drivers
+
+    clients = {}
+
+    def factory(listen_port, spine_port, pair):
+        clients[pair] = _RecordingClient()
+        return clients[pair]
+
+    rclpy.init()
+    try:
+        nodes = start_drivers([1, 3], factory)
+        assert [n.get_name() for n in nodes] == ['airglove_driver_pair1', 'airglove_driver_pair3']
+        nodes[1]._on_haptics('right', Haptics(strength=[2] * 5))
+        assert clients[3].sent == [(1, (2,) * 5)] and clients[1].sent == []
+        for n in nodes:
+            n.destroy_node()
+    finally:
+        rclpy.shutdown()
+
+
+def test_failed_pair_is_skipped_and_others_keep_running():
+    from airglove_driver.driver_node import start_drivers
+
+    def factory(listen_port, spine_port, pair):
+        if pair == 2:
+            raise RuntimeError('bind failed')
+        return _RecordingClient()
+
+    rclpy.init()
+    try:
+        nodes = start_drivers([1, 2, 3], factory)
+        assert [n.get_name() for n in nodes] == ['airglove_driver_pair1', 'airglove_driver_pair3']
+        for n in nodes:
+            n.destroy_node()
+        with pytest.raises(RuntimeError):
+            start_drivers([2], factory)
+    finally:
+        rclpy.shutdown()
+
+
+def test_bad_config_stops_every_pair():
+    from airglove_driver.driver_node import start_drivers
+
+    rclpy.init(args=['--ros-args', '-p', 'publish_hz:=0'])
+    try:
+        with pytest.raises(ValueError):
+            start_drivers([1, 2], lambda *_: _RecordingClient())
+    finally:
+        rclpy.shutdown()

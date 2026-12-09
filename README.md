@@ -31,15 +31,17 @@ It accepts any source that publishes `airglove_msgs/HandJoints` (e.g. a headset 
 
 ## Topics
 
+Every topic sits under its Spine pair, `/airglove/pair{N}` (`N` = `pair`, 1 when omitted), e.g. `/airglove/pair1/right/joints`.
+
 | Topic | Type | Direction | Notes |
 |---|---|---|---|
-| `/airglove/{left,right}/joints` | `airglove_msgs/HandJoints` | driver → | each new hand frame, checked `publish_hz` times a second (120). 26 × `[qx qy qz qw px py pz radius]`, wrist-relative, metres, OpenXR joint order and axes; `valid[26]` |
-| `/airglove/{left,right}/wrist` | `airglove_msgs/WristOrientation` | driver → | raw dorsum IMU quaternion as Spine sends it (`[y, x, z, -w]`), not a wrist pose |
-| `/airglove/status` | `airglove_msgs/DeviceStatus` | driver → | 1 Hz: gloves connected, Spine protocol (3), heartbeat age |
-| `/airglove/alarm` | `airglove_msgs/Alarm` | driver → | `RESTART`, `ATLAS_DEVICE_ERROR` |
-| `/airglove/{left,right}/haptics` | `airglove_msgs/Haptics` | → driver | 5 strengths (thumb..little), 0 off · 1 weak · 2 medium · 3 strong |
-| `/airglove/{left,right}/haptics_result` | `airglove_msgs/HapticsResult` | driver → | result of the last haptics command |
-| `/joint_states` | `sensor_msgs/JointState` | retargeting → | robot-hand joints; `/{side}_hand/joint_states` when `hand_type:=both` |
+| `/airglove/pair{N}/{left,right}/joints` | `airglove_msgs/HandJoints` | driver → | each new hand frame, checked `publish_hz` times a second (120). 26 × `[qx qy qz qw px py pz radius]`, wrist-relative, metres, OpenXR joint order and axes; `valid[26]` |
+| `/airglove/pair{N}/{left,right}/wrist` | `airglove_msgs/WristOrientation` | driver → | raw dorsum IMU quaternion as Spine sends it (`[y, x, z, -w]`), not a wrist pose |
+| `/airglove/pair{N}/status` | `airglove_msgs/DeviceStatus` | driver → | 1 Hz: gloves connected, Spine protocol (3), heartbeat age |
+| `/airglove/pair{N}/alarm` | `airglove_msgs/Alarm` | driver → | `RESTART`, `ATLAS_DEVICE_ERROR` |
+| `/airglove/pair{N}/{left,right}/haptics` | `airglove_msgs/Haptics` | → driver | 5 strengths (thumb..little), 0 off · 1 weak · 2 medium · 3 strong |
+| `/airglove/pair{N}/{left,right}/haptics_result` | `airglove_msgs/HapticsResult` | driver → | result of the last haptics command |
+| `/airglove/pair{N}/joint_states` | `sensor_msgs/JointState` | retargeting → | robot-hand joints; `/airglove/pair{N}/{side}_hand/joint_states` when `hand_type:=both` |
 
 Publish `Haptics` continuously while the glove should vibrate: the driver sends zeros when no command
 has arrived for `haptics_timeout` (1 s; `0` keeps the last command until zeros are sent). It also sends
@@ -102,16 +104,19 @@ ros2 launch airglove_retargeting retargeting.launch.py                 # driver 
 ros2 launch airglove_retargeting retargeting.launch.py hand_type:=both
 ros2 launch airglove_retargeting retargeting.launch.py driver:=false   # retargeting only
 ros2 launch airglove_driver driver.launch.py                           # driver only
-ros2 run airglove_driver haptics_keyboard --ros-args -p side:=left     # haptics test (keys 0-3)
+ros2 launch airglove_retargeting retargeting.launch.py pair:=2         # Spine pair 2 (default 1)
+ros2 launch airglove_driver driver.launch.py "pair:=[1,3]"            # several pairs: one driver for all ...
+ros2 launch airglove_retargeting retargeting.launch.py pair:=3 retarget:=dex:robotis robot_urdf:=robotis_hx5_d20 driver:=false  # ... one retargeting per pair, any hand
+ros2 run airglove_driver haptics_keyboard --ros-args -p side:=left     # haptics test (keys 0-3; -p pair:=2 for pair 2)
 ros2 launch airglove_retargeting hand_view.launch.py gui:=false        # rviz (default: orca_hand_v2, right)
 ros2 launch airglove_retargeting hand_view.launch.py model:=robotis_hx5_d20   # rviz for geort:hx5_right / dex:robotis
 ros2 launch airglove_retargeting hand_view.launch.py urdf:=/path/to/hand.urdf  # any URDF
 ros2 run airglove_retargeting safety_gate --ros-args -p robot_description:="$(cat hand.urdf)"
 ```
 
-`hand_type:=both` publishes per hand on `/{side}_hand/joint_states`. `hand_view` shows one hand from
-`/joint_states`, so to watch one of them, relay it (package `ros-jazzy-topic-tools`):
-`ros2 run topic_tools relay /left_hand/joint_states /joint_states` with `hand_view.launch.py gui:=false`.
+`hand_view` shows one hand from `/airglove/pair{N}/joint_states` (`pair:=N`, default 1). `hand_type:=both` publishes per hand on
+`/airglove/pair{N}/{side}_hand/joint_states`, so to watch one of them, relay it (package `ros-jazzy-topic-tools`):
+`ros2 run topic_tools relay /airglove/pair1/left_hand/joint_states /airglove/pair1/joint_states` with `hand_view.launch.py gui:=false`.
 `hand_view`'s `side` is the robot hand's side: `right` for `geort:orca_right`, even for a left glove.
 `hand_view`'s `model` is any hand folder of dexhand-description (`orca_hand_v2`, `allegro_hand`, `tesollo_dg5f`, ...).
 All hands can also be previewed in the browser at [whats-lab.github.io/whatslab-sdk](https://whats-lab.github.io/whatslab-sdk/).
@@ -120,11 +125,16 @@ In that folder it uses the first of `<model>_<side>.urdf`, `<model>.urdf`, `urdf
 relative to dexhand-description, `{side}` = left/right). The hand's original meshes are downloaded once into the user cache (`dexhand_description.hand_dir`, same as `dexhand-fetch <model>`); without them rviz shows no meshes. Relative mesh paths are rewritten to `file://` URIs, and
 rviz (`rviz:=false` to skip it) uses one config whose fixed frame is the URDF's root link. `retargeting.launch.py` also takes the driver parameters below
 (`pair`, `listen_port`, `spine_port`, `publish_hz`, `haptics_timeout`) when `driver:=true`.
+`pair` picks the Spine pair to connect to (1 when omitted). Spine sends every pair to one port (`listen_port`), and only one
+process on the PC can receive on it, so several pairs share one driver: `driver.launch.py pair:=[1,3]` runs one node per
+pair (`airglove_driver_pair1`, `airglove_driver_pair3`); a pair that fails to start is logged and skipped, the others keep
+running. Start one `retargeting.launch.py pair:=N driver:=false` per pair, each with its own `retarget` and `robot_urdf`
+(node `airglove_retargeting_pair{N}`). A second driver, or a non-ROS AirGlove app, on the same PC fails with `bind ... failed`.
 
 | Node | Parameters |
 |---|---|
-| `airglove_driver` | `pair` (1), `listen_port` (4040), `spine_port` (4042), `publish_hz` (120, how often it checks for a new frame), `haptics_timeout` (1.0 s, 0 = off; keep above 0.3 s, haptics_keyboard's resend period) |
-| `airglove_retargeting` | `hand_type` (`left`\|`right`\|`both`), `retarget` (`geort:orca_right`), `robot_urdf` (zero-fills non-retargeted joints), `input_namespace` (`/airglove`) |
+| `airglove_driver` | `pair` (1, or a list such as `[1,3]`), `listen_port` (4040), `spine_port` (4042), `publish_hz` (120, how often it checks for a new frame), `haptics_timeout` (1.0 s, 0 = off; keep above 0.3 s, haptics_keyboard's resend period) |
+| `airglove_retargeting` | `hand_type` (`left`\|`right`\|`both`), `retarget` (`geort:orca_right`), `robot_urdf` (zero-fills non-retargeted joints), `pair` (1), `input_namespace` (empty = `/airglove/pair{N}`) |
 | `safety_gate` | `robot_description` (required), `limits_override`, `timeout` (0.2 s), `output_hz` (100), `enable_deadman` (false) — sub `~/command_raw` → pub `~/command_safe`; srv `~/estop`, `~/reset`; sub `~/enable` |
 
 `safety_gate` is one layer of defence, not the last: the hardware e-stop and motor limits have the final say. Make the gate the only publisher of the driver's command topic. With a ros2_control driver its command limits enforce position and velocity, and the gate adds watchdog, deadman and e-stop; with other drivers the gate also does the clamping.
@@ -140,7 +150,7 @@ Moving from 0.1.0 (`atlas_hand`):
 | 0.1.0 | Now |
 |---|---|
 | `atlas_hand.launch.py` | `airglove_retargeting retargeting.launch.py` |
-| haptics `Int32MultiArray` on `/{left,right}_hand/haptic`, `Empty` on `…/haptic/off` | `airglove_msgs/Haptics` on `/airglove/{left,right}/haptics` (all zeros = off) |
+| haptics `Int32MultiArray` on `/{left,right}_hand/haptic`, `Empty` on `…/haptic/off` | `airglove_msgs/Haptics` on `/airglove/pair{N}/{left,right}/haptics` (all zeros = off) |
 | `input_source:=meta_quest` (Quest hand input), human-hand TF | removed — publish `airglove_msgs/HandJoints` from your own bridge |
 | `atlas_arm_teleop` / `arm_teleop.launch.py` | removed — stay on 0.1.0 |
 | parameters `robot_config`, `server_port`, `osc_port` | `retarget`, `listen_port`; `osc_port` (Quest) removed |
