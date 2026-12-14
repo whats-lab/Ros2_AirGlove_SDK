@@ -21,7 +21,9 @@ def side_index(side: str) -> int:
     return SIDES.index(side)
 
 
-def hand_msg(frame: 'airgloveclient_sdk.HandFrame', side: str, pair: int, stamp: Time) -> HandJoints:
+def hand_msg(
+    frame: 'airgloveclient_sdk.HandFrame', side: str, pair: int, stamp: Time
+) -> HandJoints:
     msg = HandJoints()
     msg.header.stamp = stamp
     msg.header.frame_id = wrist_frame(side)
