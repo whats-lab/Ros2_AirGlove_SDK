@@ -21,8 +21,8 @@
 | 패키지 | 역할 | 의존 |
 |---|---|---|
 | `airglove_msgs` | Spine 메시지마다 하나: `HandJoints`, `WristOrientation`, `DeviceStatus`, `Alarm`, `Haptics`, `HapticsResult` | — |
-| `airglove_driver` | Spine 3.0.0 → 토픽, 햅틱 → 글러브. 글러브를 여는 유일한 노드. | [AirGlove-Client](https://github.com/whats-lab/AirGlove-Client) (pip) |
-| `airglove_retargeting` | `HandJoints` → 로봇 손 `JointState`(GeoRT 소프트 프롬프트 신경망 또는 DexPilot), 관절 명령 `safety_gate`, `hand_view` | [whatslab-sdk](https://github.com/whats-lab/whatslab-sdk) (pip) |
+| `airglove_driver` | Spine 3.0.0 → 토픽, 햅틱 → 글러브. 글러브를 여는 유일한 노드. | [AirGloveClient_SDK](https://github.com/whats-lab/AirGloveClient_SDK) (pip) |
+| `airglove_retargeting` | `HandJoints` → 로봇 손 `JointState`(GeoRT 소프트 프롬프트 신경망 또는 DexPilot), 관절 명령 `safety_gate`, `hand_view` | [whatslab-sdk](https://github.com/whats-lab/Py_AirGlove_SDK) (pip) |
 
 Spine 은 PC 당 클라이언트 하나(UDP 4040)에만 보내므로 `airglove_driver` 는 Spine PC 에서 돌립니다.
 리타게팅 노드는 토픽만 구독하므로 ROS 네트워크의 어느 PC 에서든 돌릴 수 있고,
@@ -69,7 +69,7 @@ ROS 2 Jazzy, Ubuntu 24.04. colcon 과 rclpy 가 시스템 Python 에서 돌기 �
 numpy 는 `<2` 로 고정합니다(Jazzy 시스템 패키지가 numpy 1.x 기준으로 빌드됨).
 
 ```bash
-cd ~/ros2_ws/src && git clone https://github.com/whats-lab/whatslab-ros2.git airglove_ros2
+cd ~/ros2_ws/src && git clone https://github.com/whats-lab/Ros2_AirGlove_SDK.git airglove_ros2
 pip install --break-system-packages -r airglove_ros2/requirements.txt  # airglove-client, whatslab-sdk, dexhand-description
 cd ~/ros2_ws && colcon build && source install/setup.bash
 ```

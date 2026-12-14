@@ -22,8 +22,8 @@ package turns the hand joints into robot-hand joint angles.
 | Package | What it does | Depends on |
 |---|---|---|
 | `airglove_msgs` | Messages, one per Spine message: `HandJoints`, `WristOrientation`, `DeviceStatus`, `Alarm`, `Haptics`, `HapticsResult` | — |
-| `airglove_driver` | Spine 3.0.0 → topics, haptics → glove. The only node that opens the glove. | [AirGlove-Client](https://github.com/whats-lab/AirGlove-Client) (pip) |
-| `airglove_retargeting` | `HandJoints` → robot-hand `JointState` (GeoRT soft-prompt network or DexPilot), joint-command `safety_gate`, `hand_view` | [whatslab-sdk](https://github.com/whats-lab/whatslab-sdk) (pip) |
+| `airglove_driver` | Spine 3.0.0 → topics, haptics → glove. The only node that opens the glove. | [AirGloveClient_SDK](https://github.com/whats-lab/AirGloveClient_SDK) (pip) |
+| `airglove_retargeting` | `HandJoints` → robot-hand `JointState` (GeoRT soft-prompt network or DexPilot), joint-command `safety_gate`, `hand_view` | [whatslab-sdk](https://github.com/whats-lab/Py_AirGlove_SDK) (pip) |
 
 Spine talks to exactly one client per machine (UDP 4040), so run `airglove_driver` on the Spine
 PC. The retargeting node only subscribes to topics and can run anywhere on the ROS network.
@@ -71,7 +71,7 @@ on it; Ubuntu 24.04 marks that Python as externally managed (PEP 668), hence `--
 numpy is pinned `<2` (Jazzy's system packages are built against numpy 1.x).
 
 ```bash
-cd ~/ros2_ws/src && git clone https://github.com/whats-lab/whatslab-ros2.git airglove_ros2
+cd ~/ros2_ws/src && git clone https://github.com/whats-lab/Ros2_AirGlove_SDK.git airglove_ros2
 pip install --break-system-packages -r airglove_ros2/requirements.txt  # airglove-client, whatslab-sdk, dexhand-description
 cd ~/ros2_ws && colcon build && source install/setup.bash
 ```
