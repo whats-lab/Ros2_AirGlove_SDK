@@ -22,7 +22,7 @@
 |---|---|---|
 | `airglove_msgs` | Spine 메시지마다 하나: `HandJoints`, `WristOrientation`, `DeviceStatus`, `Alarm`, `Haptics`, `HapticsResult` | — |
 | `airglove_driver` | Spine 3.0.0 → 토픽, 햅틱 → 글러브. 글러브를 여는 유일한 노드. | [AirGloveClient_SDK](https://github.com/whats-lab/AirGloveClient_SDK) (pip) |
-| `airglove_retargeting` | `HandJoints` → 로봇 손 `JointState`(GeoRT 소프트 프롬프트 신경망 또는 DexPilot), 관절 명령 `safety_gate`, `hand_view` | [whatslab-sdk](https://github.com/whats-lab/Py_AirGlove_SDK) (pip) |
+| `airglove_retargeting` | `HandJoints` → 로봇 손 `JointState`(GeoRT 소프트 프롬프트 신경망 또는 DexPilot), 관절 명령 `safety_gate`, `hand_view` | [py_airglove_sdk](https://github.com/whats-lab/Py_AirGlove_SDK) (pip) |
 
 Spine 은 PC 당 클라이언트 하나(UDP 4040)에만 보내므로 `airglove_driver` 는 Spine PC 에서 돌립니다.
 리타게팅 노드는 토픽만 구독하므로 ROS 네트워크의 어느 PC 에서든 돌릴 수 있고,
@@ -70,11 +70,11 @@ numpy 는 `<2` 로 고정합니다(Jazzy 시스템 패키지가 numpy 1.x 기준
 
 ```bash
 cd ~/ros2_ws/src && git clone https://github.com/whats-lab/Ros2_AirGlove_SDK.git airglove_ros2
-pip install --break-system-packages -r airglove_ros2/requirements.txt  # airglove-client, whatslab-sdk, dexhand-description
+pip install --break-system-packages -r airglove_ros2/requirements.txt  # airgloveclient_sdk, py_airglove_sdk, dexhand-description
 cd ~/ros2_ws && colcon build && source install/setup.bash
 ```
 
-드라이버만 쓸 때(whatslab-sdk 불필요): `pip install --break-system-packages -r airglove_ros2/airglove_driver/requirements.txt`,
+드라이버만 쓸 때(py_airglove_sdk 불필요): `pip install --break-system-packages -r airglove_ros2/airglove_driver/requirements.txt`,
 `colcon build --packages-up-to airglove_driver`.
 
 ### 리타게팅 엔진
@@ -83,17 +83,17 @@ cd ~/ros2_ws && colcon build && source install/setup.bash
 
 | `retarget` | 엔진 | 필요한 것 | `robot_urdf` (dexhand-description) |
 |---|---|---|---|
-| `geort:orca_right` | GeoRT 소프트 프롬프트 | — (모델은 whatslab-sdk 에 동봉) | `orca_hand_v2` (기본) |
-| `geort:hx5_right` | GeoRT 소프트 프롬프트 | — (모델은 whatslab-sdk 에 동봉) | `robotis_hx5_d20` |
-| `dex:<config>` (예: `dex:dg5f_s`, `dex:orca`, `dex:robotis`, `dex:allegro`; whatslab-sdk 에 동봉된 모든 손 config) | DexPilot + 자세 사전항 (numpy/scipy) | — (`requirements.txt` 에 포함) | 해당 손 URDF |
+| `geort:orca_right` | GeoRT 소프트 프롬프트 | — (모델은 py_airglove_sdk 에 동봉) | `orca_hand_v2` (기본) |
+| `geort:hx5_right` | GeoRT 소프트 프롬프트 | — (모델은 py_airglove_sdk 에 동봉) | `robotis_hx5_d20` |
+| `dex:<config>` (예: `dex:dg5f_s`, `dex:orca`, `dex:robotis`, `dex:allegro`; py_airglove_sdk 에 동봉된 모든 손 config) | DexPilot + 자세 사전항 (numpy/scipy) | — (`requirements.txt` 에 포함) | 해당 손 URDF |
 
-GeoRT 는 numpy 만으로 돕니다. 학습된 모델은 whatslab-sdk 에 함께 들어 있고, 다른 모델을 쓰려면
+GeoRT 는 numpy 만으로 돕니다. 학습된 모델은 py_airglove_sdk 에 함께 들어 있고, 다른 모델을 쓰려면
 `WHATSLAB_GEORT_MODEL` 로 지정하세요. 모델은 오른손용이고 왼손 글러브는 좌우 반전해서 씁니다 — 그래서
 왼손 입력도 **오른손 로봇 관절**을 냅니다. 이때 노드가 오른손 URDF 를 알아서 고릅니다. `robot_urdf` 는
 dexhand-description 의 손 폴더 이름(`hand_view` 의 `model` 과 같은 규칙)이나 URDF 경로(절대 경로 또는 그 패키지
 기준, `{side}` = left/right)입니다. Allegro·DG-5F-S
 프롬프트도 들어 있지만 관절 이름이 아직 dexhand-description 에 없는 URDF 기준입니다.
-DexPilot 은 whatslab-sdk 의 `configs/hands/<손>_<side>.yaml` 이 있는 URDF 면 어떤 손이든 됩니다.
+DexPilot 은 py_airglove_sdk 의 `configs/hands/<손>_<side>.yaml` 이 있는 URDF 면 어떤 손이든 됩니다.
 
 ## 사용
 
@@ -117,7 +117,7 @@ ros2 run airglove_retargeting safety_gate --ros-args -p robot_description:="$(ca
 `ros2 run topic_tools relay /airglove/pair1/left_hand/joint_states /airglove/pair1/joint_states` 와 `hand_view.launch.py gui:=false`.
 `hand_view` 의 `side` 는 로봇 손 쪽입니다. `geort:orca_right` 면 왼손 글러브여도 `right` 입니다.
 `hand_view` 의 `model` 은 dexhand-description 의 손 폴더 이름입니다(`orca_hand_v2`, `allegro_hand`, `tesollo_dg5f`, ...).
-모든 손은 브라우저에서도 [whats-lab.github.io/whatslab-sdk](https://whats-lab.github.io/whatslab-sdk/) 로 미리 볼 수 있습니다.
+모든 손은 브라우저에서도 [whats-lab.github.io/Py_AirGlove_SDK](https://whats-lab.github.io/Py_AirGlove_SDK/) 로 미리 볼 수 있습니다.
 폴더 안에서 `<model>_<side>.urdf`, `<model>.urdf`, `urdf/<side>.urdf` 순으로 찾고, 없으면 유일한 `*<side>.urdf`
 (`urdf/` 포함)를 씁니다. 한쪽에 변형이 여러 개인 폴더는 `urdf:=` 로 지정하세요(절대 경로 또는 dexhand-description
 기준, `{side}` = left/right). 손의 원본 메시는 처음 한 번 사용자 캐시로 받습니다(`dexhand_description.hand_dir`, `dexhand-fetch <model>` 과 같음, 실패하면 rviz 에 메시 없이 표시). 상대 메시 경로는 `file://` URI 로 바꿔 넘기고, rviz(`rviz:=false` 면 생략)는 URDF 루트

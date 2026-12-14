@@ -23,7 +23,7 @@ package turns the hand joints into robot-hand joint angles.
 |---|---|---|
 | `airglove_msgs` | Messages, one per Spine message: `HandJoints`, `WristOrientation`, `DeviceStatus`, `Alarm`, `Haptics`, `HapticsResult` | — |
 | `airglove_driver` | Spine 3.0.0 → topics, haptics → glove. The only node that opens the glove. | [AirGloveClient_SDK](https://github.com/whats-lab/AirGloveClient_SDK) (pip) |
-| `airglove_retargeting` | `HandJoints` → robot-hand `JointState` (GeoRT soft-prompt network or DexPilot), joint-command `safety_gate`, `hand_view` | [whatslab-sdk](https://github.com/whats-lab/Py_AirGlove_SDK) (pip) |
+| `airglove_retargeting` | `HandJoints` → robot-hand `JointState` (GeoRT soft-prompt network or DexPilot), joint-command `safety_gate`, `hand_view` | [py_airglove_sdk](https://github.com/whats-lab/Py_AirGlove_SDK) (pip) |
 
 Spine talks to exactly one client per machine (UDP 4040), so run `airglove_driver` on the Spine
 PC. The retargeting node only subscribes to topics and can run anywhere on the ROS network.
@@ -72,11 +72,11 @@ numpy is pinned `<2` (Jazzy's system packages are built against numpy 1.x).
 
 ```bash
 cd ~/ros2_ws/src && git clone https://github.com/whats-lab/Ros2_AirGlove_SDK.git airglove_ros2
-pip install --break-system-packages -r airglove_ros2/requirements.txt  # airglove-client, whatslab-sdk, dexhand-description
+pip install --break-system-packages -r airglove_ros2/requirements.txt  # airgloveclient_sdk, py_airglove_sdk, dexhand-description
 cd ~/ros2_ws && colcon build && source install/setup.bash
 ```
 
-Driver only (no whatslab-sdk): `pip install --break-system-packages -r airglove_ros2/airglove_driver/requirements.txt` and
+Driver only (no py_airglove_sdk): `pip install --break-system-packages -r airglove_ros2/airglove_driver/requirements.txt` and
 `colcon build --packages-up-to airglove_driver`.
 
 ### Retargeting engines
@@ -85,17 +85,17 @@ Driver only (no whatslab-sdk): `pip install --break-system-packages -r airglove_
 
 | `retarget` | Engine | Needs | `robot_urdf` (dexhand-description) |
 |---|---|---|---|
-| `geort:orca_right` | GeoRT soft prompt | — (model bundled with whatslab-sdk) | `orca_hand_v2` (default) |
-| `geort:hx5_right` | GeoRT soft prompt | — (model bundled with whatslab-sdk) | `robotis_hx5_d20` |
-| `dex:<config>` (e.g. `dex:dg5f_s`, `dex:orca`, `dex:robotis`, `dex:allegro`; every hand config bundled with whatslab-sdk) | DexPilot + posture prior (numpy/scipy) | — (included in `requirements.txt`) | the hand's URDF |
+| `geort:orca_right` | GeoRT soft prompt | — (model bundled with py_airglove_sdk) | `orca_hand_v2` (default) |
+| `geort:hx5_right` | GeoRT soft prompt | — (model bundled with py_airglove_sdk) | `robotis_hx5_d20` |
+| `dex:<config>` (e.g. `dex:dg5f_s`, `dex:orca`, `dex:robotis`, `dex:allegro`; every hand config bundled with py_airglove_sdk) | DexPilot + posture prior (numpy/scipy) | — (included in `requirements.txt`) | the hand's URDF |
 
-GeoRT runs on numpy only. The trained model ships with whatslab-sdk; set `WHATSLAB_GEORT_MODEL`
+GeoRT runs on numpy only. The trained model ships with py_airglove_sdk; set `WHATSLAB_GEORT_MODEL`
 to use a different one. The model is right-handed; a left glove is mirrored onto it, so left input
 still yields **right-hand robot joints**; the node then picks the right-hand URDF itself. `robot_urdf` is a
 hand folder of dexhand-description (resolved like `hand_view`'s `model`) or a URDF path (absolute or relative to
 that package, `{side}` = left/right). It also holds
 Allegro and DG-5F-S prompts, but their joint names follow URDFs not yet in dexhand-description.
-DexPilot works from any URDF with a `configs/hands/<hand>_<side>.yaml` in whatslab-sdk.
+DexPilot works from any URDF with a `configs/hands/<hand>_<side>.yaml` in py_airglove_sdk.
 
 ## Usage
 
@@ -119,7 +119,7 @@ ros2 run airglove_retargeting safety_gate --ros-args -p robot_description:="$(ca
 `ros2 run topic_tools relay /airglove/pair1/left_hand/joint_states /airglove/pair1/joint_states` with `hand_view.launch.py gui:=false`.
 `hand_view`'s `side` is the robot hand's side: `right` for `geort:orca_right`, even for a left glove.
 `hand_view`'s `model` is any hand folder of dexhand-description (`orca_hand_v2`, `allegro_hand`, `tesollo_dg5f`, ...).
-All hands can also be previewed in the browser at [whats-lab.github.io/whatslab-sdk](https://whats-lab.github.io/whatslab-sdk/).
+All hands can also be previewed in the browser at [whats-lab.github.io/Py_AirGlove_SDK](https://whats-lab.github.io/Py_AirGlove_SDK/).
 In that folder it uses the first of `<model>_<side>.urdf`, `<model>.urdf`, `urdf/<side>.urdf`, or the only
 `*<side>.urdf` (also under `urdf/`); for folders with several variants per side, pass `urdf:=` (absolute or
 relative to dexhand-description, `{side}` = left/right). The hand's original meshes are downloaded once into the user cache (`dexhand_description.hand_dir`, same as `dexhand-fetch <model>`); without them rviz shows no meshes. Relative mesh paths are rewritten to `file://` URIs, and

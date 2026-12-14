@@ -34,7 +34,7 @@ from airglove_msgs.msg import (
 )
 
 if TYPE_CHECKING:
-    import airglove_client
+    import airgloveclient_sdk
 
 SENSOR_QOS = QoSProfile(
     reliability=ReliabilityPolicy.BEST_EFFORT, history=HistoryPolicy.KEEP_LAST, depth=1
@@ -46,17 +46,17 @@ RESEND_S = 0.2
 STOP_RETRY_WINDOW_S = 5.0
 ORPHAN_TICKS = 2
 _INSTALL_HINT = (
-    "airglove-client 가 없습니다: pip install --break-system-packages 'airglove-client @ "
+    "airgloveclient_sdk 가 없습니다: pip install --break-system-packages 'airgloveclient_sdk @ "
     "git+https://github.com/whats-lab/AirGloveClient_SDK.git@v1.0.0#subdirectory=python'"
 )
 
 
-def make_client(listen_port: int, spine_port: int, pair: int) -> 'airglove_client.Client':
+def make_client(listen_port: int, spine_port: int, pair: int) -> 'airgloveclient_sdk.Client':
     try:
-        import airglove_client
+        import airgloveclient_sdk
     except ImportError as e:
         raise ImportError(_INSTALL_HINT) from e
-    return airglove_client.Client('127.0.0.1', listen_port, '127.0.0.1', spine_port, pair=pair)
+    return airgloveclient_sdk.Client('127.0.0.1', listen_port, '127.0.0.1', spine_port, pair=pair)
 
 
 def check_pair(value) -> int:
@@ -77,7 +77,7 @@ class AirGloveDriver(Node):
     def __init__(
         self,
         pair: int = DEFAULT_PAIR,
-        client_factory: Callable[[int, int, int], 'airglove_client.Client'] = make_client,
+        client_factory: Callable[[int, int, int], 'airgloveclient_sdk.Client'] = make_client,
     ):
         pair = check_pair(pair)
         super().__init__(f'airglove_driver_pair{pair}')
@@ -138,7 +138,7 @@ class AirGloveDriver(Node):
             step()
         except Exception:
             self.get_logger().error(
-                f'airglove_client 오류\n{traceback.format_exc()}', throttle_duration_sec=1.0
+                f'airgloveclient_sdk 오류\n{traceback.format_exc()}', throttle_duration_sec=1.0
             )
 
     def _stamp(self, now, age_s: float):
@@ -314,7 +314,7 @@ def read_pairs() -> list[int]:
 
 def start_drivers(
     pairs: Sequence[int],
-    client_factory: Callable[[int, int, int], 'airglove_client.Client'] = make_client,
+    client_factory: Callable[[int, int, int], 'airgloveclient_sdk.Client'] = make_client,
 ) -> list[AirGloveDriver]:
     nodes = []
     for pair in pairs:

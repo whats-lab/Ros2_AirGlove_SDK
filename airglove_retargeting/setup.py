@@ -19,7 +19,7 @@ setup(
     zip_safe=True,
     maintainer='whatslab',
     maintainer_email='sdh@whatslab.co.kr',
-    description='AirGlove hand retargeting (whatslab GeoRT) + safety gate',
+    description='AirGlove hand retargeting (py_airglove_sdk GeoRT) + safety gate',
     license='CC BY-NC-ND 4.0',
     tests_require=['pytest'],
     entry_points={

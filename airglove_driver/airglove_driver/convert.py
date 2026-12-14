@@ -8,7 +8,7 @@ from airglove_driver.topics import SIDES, wrist_frame
 from airglove_msgs.msg import Alarm, DeviceStatus, HandJoints, HapticsResult, WristOrientation
 
 if TYPE_CHECKING:
-    import airglove_client
+    import airgloveclient_sdk
 
 FINGER_COUNT = 5
 HAPTIC_MAX = 3
@@ -21,7 +21,7 @@ def side_index(side: str) -> int:
     return SIDES.index(side)
 
 
-def hand_msg(frame: 'airglove_client.HandFrame', side: str, pair: int, stamp: Time) -> HandJoints:
+def hand_msg(frame: 'airgloveclient_sdk.HandFrame', side: str, pair: int, stamp: Time) -> HandJoints:
     msg = HandJoints()
     msg.header.stamp = stamp
     msg.header.frame_id = wrist_frame(side)
@@ -42,7 +42,7 @@ def hand_msg(frame: 'airglove_client.HandFrame', side: str, pair: int, stamp: Ti
 
 
 def wrist_msg(
-    frame: 'airglove_client.WristFrame', side: str, pair: int, stamp: Time
+    frame: 'airgloveclient_sdk.WristFrame', side: str, pair: int, stamp: Time
 ) -> WristOrientation:
     msg = WristOrientation()
     msg.header.stamp = stamp
@@ -55,7 +55,7 @@ def wrist_msg(
 
 
 def status_msg(
-    status: 'airglove_client.DeviceStatus | None',
+    status: 'airgloveclient_sdk.DeviceStatus | None',
     protocol: 'tuple[int, float] | None',
     pair: int,
     stamp: Time,
@@ -76,7 +76,7 @@ def status_msg(
     return msg
 
 
-def alarm_msg(alarm: 'airglove_client.Alarm', pair: int, stamp: Time) -> Alarm:
+def alarm_msg(alarm: 'airgloveclient_sdk.Alarm', pair: int, stamp: Time) -> Alarm:
     msg = Alarm()
     msg.header.stamp = stamp
     msg.pair = int(pair)
