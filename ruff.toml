@@ -8,7 +8,7 @@ select = ["E", "W", "F", "I", "N", "Q"]
 inline-quotes = "single"
 
 [lint.isort]
-known-first-party = ["airglove_driver", "airglove_retargeting", "airglove_msgs", "whatslab"]
+known-first-party = ["airglove_driver", "airglove_retargeting", "airglove_msgs", "py_airglove_sdk"]
 
 [format]
 quote-style = "single"

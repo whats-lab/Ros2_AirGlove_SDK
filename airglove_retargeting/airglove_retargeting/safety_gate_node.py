@@ -10,7 +10,7 @@ from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool
 from std_srvs.srv import Trigger
 
-from whatslab.safety import SafetyFilter, load_limits_from_urdf, tighten
+from py_airglove_sdk.safety import SafetyFilter, load_limits_from_urdf, tighten
 
 
 class SafetyGateNode(Node):

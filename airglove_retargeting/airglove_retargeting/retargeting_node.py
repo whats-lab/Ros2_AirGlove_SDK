@@ -13,10 +13,10 @@ from sensor_msgs.msg import JointState
 
 from airglove_msgs.msg import HandJoints
 from airglove_retargeting.assets import description_share, resolve_urdf
-from whatslab.core.types import HandPose, InputSample
-from whatslab.retarget.retargeter import DEX_PREFIX, HandRetargeter
+from py_airglove_sdk.core.types import HandPose, InputSample
+from py_airglove_sdk.retarget.retargeter import DEX_PREFIX, HandRetargeter
 
-DEFAULT_RETARGET = 'geort:orca_right'
+DEFAULT_RETARGET = 'dex:orca'
 DEFAULT_URDF = 'orca_hand_v2'
 SIDES = ('left', 'right')
 
