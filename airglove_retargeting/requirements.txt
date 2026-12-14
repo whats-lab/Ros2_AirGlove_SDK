@@ -1,3 +1,3 @@
 py_airglove_sdk @ git+https://github.com/whats-lab/Py_AirGlove_SDK.git@v1.0.0
-dexhand-description @ git+https://github.com/whats-lab/dexterous-hand-urdf.git@v1.0.0
+dexhand-description @ git+https://github.com/whats-lab/RoboticsHandURDF_Assets.git@v1.0.0
 numpy<2.0
