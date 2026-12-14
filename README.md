@@ -72,7 +72,7 @@ numpy is pinned `<2` (Jazzy's system packages are built against numpy 1.x).
 
 ```bash
 cd ~/ros2_ws/src && git clone https://github.com/whats-lab/Ros2_AirGlove_SDK.git airglove_ros2
-pip install --break-system-packages -r airglove_ros2/requirements.txt  # airgloveclient_sdk, py_airglove_sdk, dexhand-description
+pip install --break-system-packages -r airglove_ros2/requirements.txt  # airgloveclient_sdk, py_airglove_sdk
 cd ~/ros2_ws && colcon build && source install/setup.bash
 ```
 
@@ -89,7 +89,8 @@ Driver only (no py_airglove_sdk): `pip install --break-system-packages -r airglo
 
 Each glove side uses the hand config of the same side (`<hand>_left` / `<hand>_right`). `robot_urdf` is a
 hand folder of dexhand-description (resolved like `hand_view`'s `model`) or a URDF path (absolute or relative to
-that package, `{side}` = left/right).
+that package, `{side}` = left/right). For a hand of your own, set `retarget` to the path of its hand
+config yaml (its `urdf:` is relative to the yaml) and `robot_urdf` to its URDF's absolute path.
 DexPilot works from any URDF with a `configs/hands/<hand>_<side>.yaml` in py_airglove_sdk.
 
 ## Usage
@@ -117,7 +118,7 @@ ros2 run airglove_retargeting safety_gate --ros-args -p robot_description:="$(ca
 All hands can also be previewed in the browser at [whats-lab.github.io/Py_AirGlove_SDK](https://whats-lab.github.io/Py_AirGlove_SDK/).
 In that folder it uses the first of `<model>_<side>.urdf`, `<model>.urdf`, `urdf/<side>.urdf`, or the only
 `*<side>.urdf` (also under `urdf/`); for folders with several variants per side, pass `urdf:=` (absolute or
-relative to dexhand-description, `{side}` = left/right). The hand's original meshes are downloaded once into the user cache (`dexhand_description.hand_dir`, same as `dexhand-fetch <model>`); without them rviz shows no meshes. Relative mesh paths are rewritten to `file://` URIs, and
+relative to dexhand-description, `{side}` = left/right). The hand folders (RoboticsHandURDF_Assets) need no install: py_airglove_sdk downloads them on first use into `~/.cache/py_airglove_sdk/`. The hand's original meshes are downloaded once into the user cache as well; without them rviz shows no meshes. Relative mesh paths are rewritten to `file://` URIs, and
 rviz (`rviz:=false` to skip it) uses one config whose fixed frame is the URDF's root link. `retargeting.launch.py` also takes the driver parameters below
 (`pair`, `listen_port`, `spine_port`, `publish_hz`, `haptics_timeout`) when `driver:=true`.
 `pair` picks the Spine pair to connect to (1 when omitted). Spine sends every pair to one port (`listen_port`), and only one

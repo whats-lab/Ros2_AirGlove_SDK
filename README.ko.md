@@ -70,7 +70,7 @@ numpy 는 `<2` 로 고정합니다(Jazzy 시스템 패키지가 numpy 1.x 기준
 
 ```bash
 cd ~/ros2_ws/src && git clone https://github.com/whats-lab/Ros2_AirGlove_SDK.git airglove_ros2
-pip install --break-system-packages -r airglove_ros2/requirements.txt  # airgloveclient_sdk, py_airglove_sdk, dexhand-description
+pip install --break-system-packages -r airglove_ros2/requirements.txt  # airgloveclient_sdk, py_airglove_sdk
 cd ~/ros2_ws && colcon build && source install/setup.bash
 ```
 
@@ -87,7 +87,8 @@ cd ~/ros2_ws && colcon build && source install/setup.bash
 
 글러브 쪽과 같은 쪽의 손 설정(`<손>_left` / `<손>_right`)을 씁니다. `robot_urdf` 는
 dexhand-description 의 손 폴더 이름(`hand_view` 의 `model` 과 같은 규칙)이나 URDF 경로(절대 경로 또는 그 패키지
-기준, `{side}` = left/right)입니다.
+기준, `{side}` = left/right)입니다. 직접 만든 손은 `retarget` 에 손 설정 yaml 경로(그 안의 `urdf:` 는 yaml
+기준)를, `robot_urdf` 에 URDF 절대 경로를 줍니다.
 DexPilot 은 py_airglove_sdk 의 `configs/hands/<손>_<side>.yaml` 이 있는 URDF 면 어떤 손이든 됩니다.
 
 ## 사용
@@ -115,7 +116,7 @@ ros2 run airglove_retargeting safety_gate --ros-args -p robot_description:="$(ca
 모든 손은 브라우저에서도 [whats-lab.github.io/Py_AirGlove_SDK](https://whats-lab.github.io/Py_AirGlove_SDK/) 로 미리 볼 수 있습니다.
 폴더 안에서 `<model>_<side>.urdf`, `<model>.urdf`, `urdf/<side>.urdf` 순으로 찾고, 없으면 유일한 `*<side>.urdf`
 (`urdf/` 포함)를 씁니다. 한쪽에 변형이 여러 개인 폴더는 `urdf:=` 로 지정하세요(절대 경로 또는 dexhand-description
-기준, `{side}` = left/right). 손의 원본 메시는 처음 한 번 사용자 캐시로 받습니다(`dexhand_description.hand_dir`, `dexhand-fetch <model>` 과 같음, 실패하면 rviz 에 메시 없이 표시). 상대 메시 경로는 `file://` URI 로 바꿔 넘기고, rviz(`rviz:=false` 면 생략)는 URDF 루트
+기준, `{side}` = left/right). 손 폴더(RoboticsHandURDF_Assets)는 따로 설치하지 않고, py_airglove_sdk 가 처음 쓸 때 `~/.cache/py_airglove_sdk/` 에 받습니다. 손의 원본 메시도 처음 한 번 사용자 캐시로 받습니다(실패하면 rviz 에 메시 없이 표시). 상대 메시 경로는 `file://` URI 로 바꿔 넘기고, rviz(`rviz:=false` 면 생략)는 URDF 루트
 링크를 fixed frame 으로 하는 공통 설정 하나를 씁니다. `retargeting.launch.py` 는 `driver:=true` 일 때 아래 드라이버
 파라미터(`pair`, `listen_port`, `spine_port`, `publish_hz`, `haptics_timeout`)도 받습니다.
 `pair` 는 연결할 Spine 페어입니다(생략하면 1). Spine 은 모든 페어를 포트 하나(`listen_port`)로 보내고 그 포트는 PC 에서 한

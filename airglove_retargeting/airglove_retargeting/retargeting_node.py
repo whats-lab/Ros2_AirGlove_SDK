@@ -12,7 +12,7 @@ from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import JointState
 
 from airglove_msgs.msg import HandJoints
-from airglove_retargeting.assets import description_share, resolve_urdf
+from airglove_retargeting.assets import resolve_urdf
 from py_airglove_sdk.core.types import HandPose, InputSample
 from py_airglove_sdk.retarget.retargeter import DEX_PREFIX, HandRetargeter
 
@@ -58,8 +58,7 @@ class RetargetingNode(Node):
             raise ValueError(f'hand_type 은 left|right|both: {hand_type!r}')
         self._sides = list(SIDES) if hand_type == 'both' else [hand_type]
         cfg = str(_p('retarget'))
-        root = description_share() or None
-        self._ctrl = {s: HandRetargeter(cfg, side=s, urdf_root=root) for s in self._sides}
+        self._ctrl = {s: HandRetargeter(cfg, side=s) for s in self._sides}
         self._all_joints = {s: self._urdf_joints(str(_p('robot_urdf')), s) for s in self._sides}
 
         pair = int(_p('pair'))

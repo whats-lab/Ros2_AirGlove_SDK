@@ -4,7 +4,7 @@ AirGlove 데이터 글러브용 ROS 2(Jazzy) 드라이버와 손 리타게팅. S
 
 ## 빌드·테스트·실행
 
-Python 의존성(`requirements.txt`: airgloveclient_sdk, py_airglove_sdk, dexhand-description) 설치 방법은 README의 "Installation"을 따른다 (ROS 시스템 Python에 설치).
+Python 의존성(`requirements.txt`: airgloveclient_sdk, py_airglove_sdk. 손 모델은 py_airglove_sdk가 처음 쓸 때 받음) 설치 방법은 README의 "Installation"을 따른다 (ROS 시스템 Python에 설치).
 
 ```bash
 colcon build --cmake-args -DPython3_EXECUTABLE=/usr/bin/python3
