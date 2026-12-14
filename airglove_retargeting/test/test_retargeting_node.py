@@ -52,12 +52,13 @@ def ros():
     rclpy.shutdown()
 
 
-@pytest.mark.parametrize('retarget', ['geort:orca_right', 'dex:dg5f_s'])
-def test_real_retargeter_publishes_joint_state(ros, retarget):
+@pytest.mark.parametrize(
+    ('retarget', 'urdf'), [('dex:orca', 'orca_hand_v2'), ('dex:dg5f_s', 'tesollo_dg5f_s')]
+)
+def test_real_retargeter_publishes_joint_state(ros, retarget, urdf):
     rclpy.shutdown()
     rclpy.init(args=['--ros-args', '-p', f'retarget:={retarget}',
-                     '-p', 'robot_urdf:=tesollo_dg5f_s' if retarget.startswith('dex') else
-                     'robot_urdf:=orca_hand_v2'])
+                     '-p', f'robot_urdf:={urdf}'])
     node = RetargetingNode()
     rec = _Recorder()
     node._pub['right'] = rec
@@ -89,7 +90,7 @@ def test_untracked_input_does_not_publish(ros):
     node.destroy_node()
 
 
-def test_left_glove_on_right_model_uses_right_urdf():
+def test_left_glove_uses_left_hand_urdf():
     rclpy.init(args=['--ros-args', '-p', 'hand_type:=left'])
     n = RetargetingNode()
     joints = n._all_joints['left']

@@ -21,9 +21,9 @@ def generate_launch_description() -> LaunchDescription:
         ),
         DeclareLaunchArgument(
             'retarget',
-            default_value='geort:orca_right',
+            default_value='dex:orca',
             description=(
-                '손 리타게팅: geort:<설정> (GeoRT) | dex:<손> (DexPilot, py_airglove_sdk[hand])'
+                '손 리타게팅: dex:<손> (DexPilot, py_airglove_sdk[hand])'
             ),
         ),
         DeclareLaunchArgument(

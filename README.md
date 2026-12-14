@@ -23,7 +23,7 @@ package turns the hand joints into robot-hand joint angles.
 |---|---|---|
 | `airglove_msgs` | Messages, one per Spine message: `HandJoints`, `WristOrientation`, `DeviceStatus`, `Alarm`, `Haptics`, `HapticsResult` | — |
 | `airglove_driver` | Spine 3.0.0 → topics, haptics → glove. The only node that opens the glove. | [AirGloveClient_SDK](https://github.com/whats-lab/AirGloveClient_SDK) (pip) |
-| `airglove_retargeting` | `HandJoints` → robot-hand `JointState` (GeoRT soft-prompt network or DexPilot), joint-command `safety_gate`, `hand_view` | [py_airglove_sdk](https://github.com/whats-lab/Py_AirGlove_SDK) (pip) |
+| `airglove_retargeting` | `HandJoints` → robot-hand `JointState` (DexPilot), joint-command `safety_gate`, `hand_view` | [py_airglove_sdk](https://github.com/whats-lab/Py_AirGlove_SDK) (pip) |
 
 Spine talks to exactly one client per machine (UDP 4040), so run `airglove_driver` on the Spine
 PC. The retargeting node only subscribes to topics and can run anywhere on the ROS network.
@@ -81,20 +81,15 @@ Driver only (no py_airglove_sdk): `pip install --break-system-packages -r airglo
 
 ### Retargeting engines
 
-`retarget` picks the engine (default `geort:orca_right`):
+`retarget` picks the hand config (default `dex:orca`):
 
 | `retarget` | Engine | Needs | `robot_urdf` (dexhand-description) |
 |---|---|---|---|
-| `geort:orca_right` | GeoRT soft prompt | — (model bundled with py_airglove_sdk) | `orca_hand_v2` (default) |
-| `geort:hx5_right` | GeoRT soft prompt | — (model bundled with py_airglove_sdk) | `robotis_hx5_d20` |
-| `dex:<config>` (e.g. `dex:dg5f_s`, `dex:orca`, `dex:robotis`, `dex:allegro`; every hand config bundled with py_airglove_sdk) | DexPilot + posture prior (numpy/scipy) | — (included in `requirements.txt`) | the hand's URDF |
+| `dex:<config>` (e.g. `dex:orca` (default), `dex:dg5f_s`, `dex:robotis`, `dex:allegro`; every hand config bundled with py_airglove_sdk) | DexPilot + posture prior (numpy/scipy) | — (included in `requirements.txt`) | the hand's URDF (`dex:orca`: `orca_hand_v2`, default) |
 
-GeoRT runs on numpy only. The trained model ships with py_airglove_sdk; set `WHATSLAB_GEORT_MODEL`
-to use a different one. The model is right-handed; a left glove is mirrored onto it, so left input
-still yields **right-hand robot joints**; the node then picks the right-hand URDF itself. `robot_urdf` is a
+Each glove side uses the hand config of the same side (`<hand>_left` / `<hand>_right`). `robot_urdf` is a
 hand folder of dexhand-description (resolved like `hand_view`'s `model`) or a URDF path (absolute or relative to
-that package, `{side}` = left/right). It also holds
-Allegro and DG-5F-S prompts, but their joint names follow URDFs not yet in dexhand-description.
+that package, `{side}` = left/right).
 DexPilot works from any URDF with a `configs/hands/<hand>_<side>.yaml` in py_airglove_sdk.
 
 ## Usage
@@ -109,7 +104,7 @@ ros2 launch airglove_driver driver.launch.py "pair:=[1,3]"            # several 
 ros2 launch airglove_retargeting retargeting.launch.py pair:=3 retarget:=dex:robotis robot_urdf:=robotis_hx5_d20 driver:=false  # ... one retargeting per pair, any hand
 ros2 run airglove_driver haptics_keyboard --ros-args -p side:=left     # haptics test (keys 0-3; -p pair:=2 for pair 2)
 ros2 launch airglove_retargeting hand_view.launch.py gui:=false        # rviz (default: orca_hand_v2, right)
-ros2 launch airglove_retargeting hand_view.launch.py model:=robotis_hx5_d20   # rviz for geort:hx5_right / dex:robotis
+ros2 launch airglove_retargeting hand_view.launch.py model:=robotis_hx5_d20   # rviz for dex:robotis
 ros2 launch airglove_retargeting hand_view.launch.py urdf:=/path/to/hand.urdf  # any URDF
 ros2 run airglove_retargeting safety_gate --ros-args -p robot_description:="$(cat hand.urdf)"
 ```
@@ -117,7 +112,7 @@ ros2 run airglove_retargeting safety_gate --ros-args -p robot_description:="$(ca
 `hand_view` shows one hand from `/airglove/pair{N}/joint_states` (`pair:=N`, default 1). `hand_type:=both` publishes per hand on
 `/airglove/pair{N}/{side}_hand/joint_states`, so to watch one of them, relay it (package `ros-jazzy-topic-tools`):
 `ros2 run topic_tools relay /airglove/pair1/left_hand/joint_states /airglove/pair1/joint_states` with `hand_view.launch.py gui:=false`.
-`hand_view`'s `side` is the robot hand's side: `right` for `geort:orca_right`, even for a left glove.
+`hand_view`'s `side` is the robot hand's side, the same as the glove's side.
 `hand_view`'s `model` is any hand folder of dexhand-description (`orca_hand_v2`, `allegro_hand`, `tesollo_dg5f`, ...).
 All hands can also be previewed in the browser at [whats-lab.github.io/Py_AirGlove_SDK](https://whats-lab.github.io/Py_AirGlove_SDK/).
 In that folder it uses the first of `<model>_<side>.urdf`, `<model>.urdf`, `urdf/<side>.urdf`, or the only
@@ -134,7 +129,7 @@ running. Start one `retargeting.launch.py pair:=N driver:=false` per pair, each 
 | Node | Parameters |
 |---|---|
 | `airglove_driver` | `pair` (1, or a list such as `[1,3]`), `listen_port` (4040), `spine_port` (4042), `publish_hz` (120, how often it checks for a new frame), `haptics_timeout` (1.0 s, 0 = off; keep above 0.3 s, haptics_keyboard's resend period) |
-| `airglove_retargeting` | `hand_type` (`left`\|`right`\|`both`), `retarget` (`geort:orca_right`), `robot_urdf` (zero-fills non-retargeted joints), `pair` (1), `input_namespace` (empty = `/airglove/pair{N}`) |
+| `airglove_retargeting` | `hand_type` (`left`\|`right`\|`both`), `retarget` (`dex:orca`), `robot_urdf` (zero-fills non-retargeted joints), `pair` (1), `input_namespace` (empty = `/airglove/pair{N}`) |
 | `safety_gate` | `robot_description` (required), `limits_override`, `timeout` (0.2 s), `output_hz` (100), `enable_deadman` (false) — sub `~/command_raw` → pub `~/command_safe`; srv `~/estop`, `~/reset`; sub `~/enable` |
 
 `safety_gate` is one layer of defence, not the last: the hardware e-stop and motor limits have the final say. Make the gate the only publisher of the driver's command topic. With a ros2_control driver its command limits enforce position and velocity, and the gate adds watchdog, deadman and e-stop; with other drivers the gate also does the clamping.

@@ -22,7 +22,7 @@
 |---|---|---|
 | `airglove_msgs` | Spine 메시지마다 하나: `HandJoints`, `WristOrientation`, `DeviceStatus`, `Alarm`, `Haptics`, `HapticsResult` | — |
 | `airglove_driver` | Spine 3.0.0 → 토픽, 햅틱 → 글러브. 글러브를 여는 유일한 노드. | [AirGloveClient_SDK](https://github.com/whats-lab/AirGloveClient_SDK) (pip) |
-| `airglove_retargeting` | `HandJoints` → 로봇 손 `JointState`(GeoRT 소프트 프롬프트 신경망 또는 DexPilot), 관절 명령 `safety_gate`, `hand_view` | [py_airglove_sdk](https://github.com/whats-lab/Py_AirGlove_SDK) (pip) |
+| `airglove_retargeting` | `HandJoints` → 로봇 손 `JointState`(DexPilot), 관절 명령 `safety_gate`, `hand_view` | [py_airglove_sdk](https://github.com/whats-lab/Py_AirGlove_SDK) (pip) |
 
 Spine 은 PC 당 클라이언트 하나(UDP 4040)에만 보내므로 `airglove_driver` 는 Spine PC 에서 돌립니다.
 리타게팅 노드는 토픽만 구독하므로 ROS 네트워크의 어느 PC 에서든 돌릴 수 있고,
@@ -79,20 +79,15 @@ cd ~/ros2_ws && colcon build && source install/setup.bash
 
 ### 리타게팅 엔진
 
-`retarget` 로 엔진을 고릅니다 (기본 `geort:orca_right`).
+`retarget` 로 손 설정을 고릅니다 (기본 `dex:orca`).
 
 | `retarget` | 엔진 | 필요한 것 | `robot_urdf` (dexhand-description) |
 |---|---|---|---|
-| `geort:orca_right` | GeoRT 소프트 프롬프트 | — (모델은 py_airglove_sdk 에 동봉) | `orca_hand_v2` (기본) |
-| `geort:hx5_right` | GeoRT 소프트 프롬프트 | — (모델은 py_airglove_sdk 에 동봉) | `robotis_hx5_d20` |
-| `dex:<config>` (예: `dex:dg5f_s`, `dex:orca`, `dex:robotis`, `dex:allegro`; py_airglove_sdk 에 동봉된 모든 손 config) | DexPilot + 자세 사전항 (numpy/scipy) | — (`requirements.txt` 에 포함) | 해당 손 URDF |
+| `dex:<config>` (예: `dex:orca`(기본), `dex:dg5f_s`, `dex:robotis`, `dex:allegro`; py_airglove_sdk 에 동봉된 모든 손 config) | DexPilot + 자세 사전항 (numpy/scipy) | — (`requirements.txt` 에 포함) | 해당 손 URDF (`dex:orca`: `orca_hand_v2`, 기본) |
 
-GeoRT 는 numpy 만으로 돕니다. 학습된 모델은 py_airglove_sdk 에 함께 들어 있고, 다른 모델을 쓰려면
-`WHATSLAB_GEORT_MODEL` 로 지정하세요. 모델은 오른손용이고 왼손 글러브는 좌우 반전해서 씁니다 — 그래서
-왼손 입력도 **오른손 로봇 관절**을 냅니다. 이때 노드가 오른손 URDF 를 알아서 고릅니다. `robot_urdf` 는
+글러브 쪽과 같은 쪽의 손 설정(`<손>_left` / `<손>_right`)을 씁니다. `robot_urdf` 는
 dexhand-description 의 손 폴더 이름(`hand_view` 의 `model` 과 같은 규칙)이나 URDF 경로(절대 경로 또는 그 패키지
-기준, `{side}` = left/right)입니다. Allegro·DG-5F-S
-프롬프트도 들어 있지만 관절 이름이 아직 dexhand-description 에 없는 URDF 기준입니다.
+기준, `{side}` = left/right)입니다.
 DexPilot 은 py_airglove_sdk 의 `configs/hands/<손>_<side>.yaml` 이 있는 URDF 면 어떤 손이든 됩니다.
 
 ## 사용
@@ -107,7 +102,7 @@ ros2 launch airglove_driver driver.launch.py "pair:=[1,3]"            # 여러 �
 ros2 launch airglove_retargeting retargeting.launch.py pair:=3 retarget:=dex:robotis robot_urdf:=robotis_hx5_d20 driver:=false  # ... 페어마다 리타게팅, 손은 각자
 ros2 run airglove_driver haptics_keyboard --ros-args -p side:=left     # 햅틱 테스트 (키 0-3, 페어 2는 -p pair:=2)
 ros2 launch airglove_retargeting hand_view.launch.py gui:=false        # rviz (기본 orca_hand_v2 오른손)
-ros2 launch airglove_retargeting hand_view.launch.py model:=robotis_hx5_d20   # geort:hx5_right·dex:robotis 를 rviz 로
+ros2 launch airglove_retargeting hand_view.launch.py model:=robotis_hx5_d20   # dex:robotis 를 rviz 로
 ros2 launch airglove_retargeting hand_view.launch.py urdf:=/path/to/hand.urdf  # 임의의 URDF
 ros2 run airglove_retargeting safety_gate --ros-args -p robot_description:="$(cat hand.urdf)"
 ```
@@ -115,7 +110,7 @@ ros2 run airglove_retargeting safety_gate --ros-args -p robot_description:="$(ca
 `hand_view` 는 `/airglove/pair{N}/joint_states`(`pair:=N`, 기본 1)로 한 손을 보여 줍니다. `hand_type:=both` 는
 `/airglove/pair{N}/{side}_hand/joint_states` 로 나눠 발행하므로, 한쪽을 보려면 relay 해 주세요(패키지 `ros-jazzy-topic-tools`):
 `ros2 run topic_tools relay /airglove/pair1/left_hand/joint_states /airglove/pair1/joint_states` 와 `hand_view.launch.py gui:=false`.
-`hand_view` 의 `side` 는 로봇 손 쪽입니다. `geort:orca_right` 면 왼손 글러브여도 `right` 입니다.
+`hand_view` 의 `side` 는 로봇 손 쪽이며, 글러브 쪽과 같습니다.
 `hand_view` 의 `model` 은 dexhand-description 의 손 폴더 이름입니다(`orca_hand_v2`, `allegro_hand`, `tesollo_dg5f`, ...).
 모든 손은 브라우저에서도 [whats-lab.github.io/Py_AirGlove_SDK](https://whats-lab.github.io/Py_AirGlove_SDK/) 로 미리 볼 수 있습니다.
 폴더 안에서 `<model>_<side>.urdf`, `<model>.urdf`, `urdf/<side>.urdf` 순으로 찾고, 없으면 유일한 `*<side>.urdf`
@@ -132,7 +127,7 @@ ros2 run airglove_retargeting safety_gate --ros-args -p robot_description:="$(ca
 | 노드 | 파라미터 |
 |---|---|
 | `airglove_driver` | `pair`(1, 또는 `[1,3]` 같은 목록), `listen_port`(4040), `spine_port`(4042), `publish_hz`(120, 새 프레임 확인 주기), `haptics_timeout`(1.0 s, 0 = 끔; haptics_keyboard 재전송 주기인 0.3 s 보다 길게) |
-| `airglove_retargeting` | `hand_type`(`left`\|`right`\|`both`), `retarget` (`geort:orca_right`), `robot_urdf`(리타게팅 대상이 아닌 관절 0 채움), `pair`(1), `input_namespace`(비우면 `/airglove/pair{N}`) |
+| `airglove_retargeting` | `hand_type`(`left`\|`right`\|`both`), `retarget` (`dex:orca`), `robot_urdf`(리타게팅 대상이 아닌 관절 0 채움), `pair`(1), `input_namespace`(비우면 `/airglove/pair{N}`) |
 | `safety_gate` | `robot_description`(필수), `limits_override`, `timeout`(0.2 s), `output_hz`(100), `enable_deadman`(false) — sub `~/command_raw` → pub `~/command_safe`; srv `~/estop`, `~/reset`; sub `~/enable` |
 
 `safety_gate` 는 방어 층 중 하나일 뿐 마지막이 아닙니다 — 최종 권한은 하드웨어 비상정지와 모터 한계에 있습니다. 게이트가 드라이버 명령 토픽의 유일한 발행자여야 합니다(우회 금지). ros2_control 드라이버면 그 명령 한계가 위치·속도를 강제하고 게이트는 watchdog·deadman·비상정지를 더하며, 그 밖의 드라이버면 게이트가 clamp 까지 맡습니다.
