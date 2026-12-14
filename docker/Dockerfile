@@ -31,7 +31,7 @@ RUN apt-get update && \
         libvulkan1 \
         libwayland-client0 && \
     rosdep install -i --from-path src --rosdistro $ROS_DISTRO -y \
-        --skip-keys="ament_python dexhand_description" && \
+        --skip-keys="ament_python" && \
     rm -rf /var/lib/apt/lists/*
 
 RUN pip3 install --break-system-packages --default-timeout=1000 \

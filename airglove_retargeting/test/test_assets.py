@@ -3,30 +3,12 @@ import os
 from airglove_retargeting import assets
 
 
-def test_pip_install_prefix_is_added_for_rviz(tmp_path, monkeypatch):
-    marker = tmp_path / 'share' / 'ament_index' / 'resource_index' / 'packages'
-    marker.mkdir(parents=True)
-    (marker / assets.PACKAGE).touch()
-
-    def not_found(name):
-        raise assets.PackageNotFoundError(name)
-
-    monkeypatch.setattr(assets, 'get_package_share_directory', not_found)
-    monkeypatch.setattr(assets, '_pip_prefixes', lambda: ['/nonexistent', str(tmp_path)])
+def test_hand_assets_prefix_is_added_for_rviz(tmp_path, monkeypatch):
+    monkeypatch.setattr(assets, 'models_root', lambda: str(tmp_path / 'share'))
+    monkeypatch.setattr(assets, 'hands_dir', lambda: str(tmp_path))
     monkeypatch.setenv('AMENT_PREFIX_PATH', '/opt/ros/jazzy')
     env = assets.description_env()
     assert env == {'AMENT_PREFIX_PATH': os.pathsep.join([str(tmp_path), '/opt/ros/jazzy'])}
-
-
-def test_prefix_of_imported_share_is_a_pip_prefix(tmp_path, monkeypatch):
-    share = tmp_path / 'share' / assets.PACKAGE
-    monkeypatch.setattr(assets, 'description_share', lambda: str(share))
-    assert assets._pip_prefixes()[-1] == str(tmp_path)
-
-
-def test_no_extra_env_when_ament_finds_it(monkeypatch):
-    monkeypatch.setattr(assets, 'get_package_share_directory', lambda name: '/x')
-    assert assets.description_env() == {}
 
 
 def _touch(root, *names):
@@ -107,9 +89,8 @@ def test_root_link():
 
 def test_resolve_urdf_uses_fetched_hand_only_for_meshes(tmp_path, monkeypatch):
     _touch(tmp_path / 'share', 'leap_hand/leap_hand_left.urdf')
-    _touch(tmp_path / 'cache', 'leap_hand/leap_hand_left.urdf')
     monkeypatch.setattr(assets, 'description_share', lambda: str(tmp_path / 'share'))
-    monkeypatch.setattr(assets, 'fetched_share', lambda model: str(tmp_path / 'cache'))
+    monkeypatch.setattr(assets, 'mesh_urdf', lambda path: path.replace('/share/', '/cache/'))
     assert assets.resolve_urdf('leap_hand', 'left') == str(
         tmp_path / 'share/leap_hand/leap_hand_left.urdf'
     )
@@ -119,7 +100,4 @@ def test_resolve_urdf_uses_fetched_hand_only_for_meshes(tmp_path, monkeypatch):
     assert assets.resolve_urdf('leap_hand/leap_hand_{side}.urdf', 'left', meshes=True) == str(
         tmp_path / 'cache/leap_hand/leap_hand_left.urdf'
     )
-    monkeypatch.setattr(assets, 'fetched_share', lambda model: '')
-    assert assets.resolve_urdf('leap_hand', 'left', meshes=True) == str(
-        tmp_path / 'share/leap_hand/leap_hand_left.urdf'
-    )
+    assert assets.resolve_urdf('missing', 'left', meshes=True) == ''
