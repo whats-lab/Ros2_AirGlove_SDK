@@ -50,6 +50,8 @@ two checks in a row, about 2 s, e.g. the sender crashed) and when it exits. A st
 confirms it (`success` true), for up to 5 s; repeated zeros from a publisher are not forwarded again.
 Spine itself turns haptics off when it has not heard the driver for 3 s.
 
+See the [API reference](docs/api.md) for all topics, messages, nodes and launch arguments.
+
 ## Messages
 
 All messages carry the Spine pair (`pair`, `/pair/N`) and, where it applies, `side` (`SIDE_LEFT=0`, `SIDE_RIGHT=1`).
