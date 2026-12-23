@@ -48,6 +48,8 @@ Spine 은 PC 당 클라이언트 하나(UDP 4040)에만 보내므로 `airglove_d
 0.2초 간격으로 최소 두 번 보내고, Spine 이 확인(`success` true)할 때까지 최대 5초 동안 다시 보냅니다.
 발행자가 0 을 반복해 보내도 다시 전달하지 않습니다. Spine 도 드라이버가 3초 동안 응답이 없으면 끕니다.
 
+전체 토픽·메시지·노드·launch 인자는 [API 레퍼런스](docs/api.ko.md)에 있습니다.
+
 ## 메시지
 
 모든 메시지는 Spine pair(`pair`, `/pair/N`)를, 해당하면 `side`(`SIDE_LEFT=0`, `SIDE_RIGHT=1`)를 담습니다.
