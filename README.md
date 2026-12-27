@@ -1,6 +1,6 @@
 <p align="center"><img src="banner.jpg" alt="WHATs LAB" width="100%"></p>
 
-<h1 align="center">airglove_ros2</h1>
+<h1 align="center">Ros2_AirGlove_SDK</h1>
 
 <p align="center"><b>English</b> | <a href="README.ko.md">한국어</a></p>
 
@@ -11,8 +11,8 @@
 </p>
 
 ROS 2 driver and hand retargeting for the **AirGlove** data glove by WHATs LAB Corp.
-The driver publishes what Spine (WHATs LAB's glove middleware) sends — 26 OpenXR hand joints
-per hand, the wrist IMU, device status, alarms — and takes finger haptics. The retargeting
+The driver publishes what Spine (WHATs LAB's glove middleware) sends (26 OpenXR hand joints
+per hand, the wrist rotation, device status and alarms) and takes finger haptics. The retargeting
 package turns the hand joints into robot-hand joint angles.
 
 <p align="center"><img src="readme/real2sim_hand.jpg" alt="real-to-sim hand" width="80%"></p>
@@ -25,8 +25,8 @@ package turns the hand joints into robot-hand joint angles.
 | `airglove_driver` | Spine 3.0.0 → topics, haptics → glove. The only node that opens the glove. | [AirGloveClient_SDK](https://github.com/whats-lab/AirGloveClient_SDK) (pip) |
 | `airglove_retargeting` | `HandJoints` → robot-hand `JointState` (DexPilot), joint-command `safety_gate`, `hand_view` | [py_airglove_sdk](https://github.com/whats-lab/Py_AirGlove_SDK) (pip) |
 
-Spine talks to exactly one client per machine (UDP 4040), so run `airglove_driver` on the Spine
-PC. The retargeting node only subscribes to topics and can run anywhere on the ROS network.
+Spine sends to localhost, so run `airglove_driver` on the Spine PC. By default every pair goes to
+UDP 4040, and only one process can receive on that port. The retargeting node only subscribes to topics and can run anywhere on the ROS network.
 It accepts any source that publishes `airglove_msgs/HandJoints` (e.g. a headset hand-tracking bridge).
 
 ## Topics
@@ -36,19 +36,23 @@ Every topic sits under its Spine pair, `/airglove/pair{N}` (`N` = `pair`, 1 when
 | Topic | Type | Direction | Notes |
 |---|---|---|---|
 | `/airglove/pair{N}/{left,right}/joints` | `airglove_msgs/HandJoints` | driver → | each new hand frame, checked `publish_hz` times a second (120). 26 × `[qx qy qz qw px py pz radius]`, wrist-relative, metres, OpenXR joint order and axes; `valid[26]` |
-| `/airglove/pair{N}/{left,right}/wrist` | `airglove_msgs/WristOrientation` | driver → | raw dorsum IMU quaternion as Spine sends it (`[y, x, z, -w]`), not a wrist pose |
+| `/airglove/pair{N}/{left,right}/wrist` | `airglove_msgs/WristOrientation` | driver → | back-of-hand rotation aligned to the coordinate frame, as Spine sends it (xyzw), not a wrist pose |
 | `/airglove/pair{N}/status` | `airglove_msgs/DeviceStatus` | driver → | 1 Hz: gloves connected, Spine protocol (3), heartbeat age |
 | `/airglove/pair{N}/alarm` | `airglove_msgs/Alarm` | driver → | `RESTART`, `ATLAS_DEVICE_ERROR` |
 | `/airglove/pair{N}/{left,right}/haptics` | `airglove_msgs/Haptics` | → driver | 5 strengths (thumb..little), 0 off · 1 weak · 2 medium · 3 strong |
 | `/airglove/pair{N}/{left,right}/haptics_result` | `airglove_msgs/HapticsResult` | driver → | result of the last haptics command |
 | `/airglove/pair{N}/joint_states` | `sensor_msgs/JointState` | retargeting → | robot-hand joints; `/airglove/pair{N}/{side}_hand/joint_states` when `hand_type:=both` |
 
-Publish `Haptics` continuously while the glove should vibrate: the driver sends zeros when no command
-has arrived for `haptics_timeout` (1 s; `0` keeps the last command until zeros are sent). It also sends
-zeros when no node publishes on that haptics topic any more (checked once a second; zeros go out after
-two checks in a row, about 2 s, e.g. the sender crashed) and when it exits. A stop goes out at least twice, 0.2 s apart, and is resent until Spine
-confirms it (`success` true), for up to 5 s; repeated zeros from a publisher are not forwarded again.
-Spine itself turns haptics off when it has not heard the driver for 3 s.
+Publish `Haptics` continuously while the glove should vibrate. The driver sends zeros:
+
+- when no command has arrived for `haptics_timeout` (1 s; `0` keeps the last command until zeros are sent)
+- when no node publishes on that haptics topic any more, e.g. the sender crashed (checked once a second; zeros go
+  out after two checks in a row, about 2 s)
+- when it exits
+
+A stop goes out at least twice, 0.2 s apart, and is resent until Spine confirms it (`success` true), for up to 5 s.
+Repeated zeros from a publisher are not forwarded again. Spine itself turns haptics off when it has not heard the
+driver for 3 s.
 
 See the [API reference](docs/api.md) for all topics, messages, nodes and launch arguments.
 
@@ -60,7 +64,7 @@ All messages carry the Spine pair (`pair`, `/pair/N`) and, where it applies, `si
 | Message | Spine OSC message | Fields |
 |---|---|---|
 | `HandJoints` | 1 / 2 | `joints[208]`: 26 OpenXR joints (PALM, WRIST, THUMB_METACARPAL .. LITTLE_TIP) × `[qx qy qz qw px py pz radius]`, metres, relative to the wrist (WRIST = identity); OpenXR hand-joint axes for both hands (−Z along the bone towards the fingertip, +Y on the back of the hand). `valid[j]` is false when Spine sent a non-finite value for joint `j`, which is then reported as identity at the origin. `seq` counts frames the driver received for that hand. `header.frame_id` = `airglove_<side>_wrist`. |
-| `WristOrientation` | 18 / 19 | `raw[4]`: the back-of-hand IMU quaternion as Spine sends it — the sensor's `[w, x, y, z]` reordered to `[y, x, z, −w]`, not normalised, in no world or ROS frame. Not a wrist pose; use it only with your own sensor-to-world alignment. |
+| `WristOrientation` | 18 / 19 | `raw[4]`: back-of-hand rotation (xyzw) aligned to the coordinate frame, as Spine sends it. It is not normalised and is in no world or ROS frame. Not a wrist pose; use it only with your own sensor-to-world alignment. |
 | `DeviceStatus` | 3 + 14 | `left_connected`, `right_connected`; `spine_protocol` (3 for Spine 3.0.0, 0 before Spine answers the heartbeat); `spine_age` (seconds since the last heartbeat reply, −1 before the first). |
 | `Alarm` | 13 | `code` (e.g. `RESTART`, `ATLAS_DEVICE_ERROR`); `side` is `SIDE_UNKNOWN=255` when Spine names no hand. |
 | `Haptics` | 9 / 10 | `strength[5]` thumb..little: `OFF=0`, `WEAK=1`, `MEDIUM=2`, `STRONG=3` (clamped to 0..3). |
@@ -85,13 +89,14 @@ Driver only (no py_airglove_sdk): `pip install --break-system-packages -r airglo
 
 `retarget` picks the hand config (default `dex:orca`):
 
-| `retarget` | Engine | Needs | `robot_urdf` (dexhand-description) |
+| `retarget` | Engine | Needs | `robot_urdf` |
 |---|---|---|---|
 | `dex:<config>` (e.g. `dex:orca` (default), `dex:dg5f_s`, `dex:robotis`, `dex:allegro`; every hand config bundled with py_airglove_sdk) | DexPilot + posture prior (numpy/scipy) | — (included in `requirements.txt`) | the hand's URDF (`dex:orca`: `orca_hand_v2`, default) |
 
 Each glove side uses the hand config of the same side (`<hand>_left` / `<hand>_right`). `robot_urdf` is a
-hand folder of dexhand-description (resolved like `hand_view`'s `model`) or a URDF path (absolute or relative to
-that package, `{side}` = left/right). For a hand of your own, set `retarget` to the path of its hand
+hand folder of [RoboticsHandURDF_Assets](https://github.com/whats-lab/RoboticsHandURDF_Assets) (package
+`dexhand_description`, resolved like `hand_view`'s `model`) or a URDF path (absolute or relative to that package,
+`{side}` = left/right). For a hand of your own, set `retarget` to the path of its hand
 config yaml (its `urdf:` is relative to the yaml) and `robot_urdf` to its URDF's absolute path.
 DexPilot works from any URDF with a `configs/hands/<hand>_<side>.yaml` in py_airglove_sdk.
 
@@ -112,22 +117,39 @@ ros2 launch airglove_retargeting hand_view.launch.py urdf:=/path/to/hand.urdf  #
 ros2 run airglove_retargeting safety_gate --ros-args -p robot_description:="$(cat hand.urdf)"
 ```
 
-`hand_view` shows one hand from `/airglove/pair{N}/joint_states` (`pair:=N`, default 1). `hand_type:=both` publishes per hand on
-`/airglove/pair{N}/{side}_hand/joint_states`, so to watch one of them, relay it (package `ros-jazzy-topic-tools`):
-`ros2 run topic_tools relay /airglove/pair1/left_hand/joint_states /airglove/pair1/joint_states` with `hand_view.launch.py gui:=false`.
-`hand_view`'s `side` is the robot hand's side, the same as the glove's side.
-`hand_view`'s `model` is any hand folder of dexhand-description (`orca_hand_v2`, `allegro_hand`, `tesollo_dg5f`, ...).
+### `hand_view`
+
+- Shows one hand from `/airglove/pair{N}/joint_states` (`pair:=N`, default 1). `side` is the robot hand's side, the same
+  as the glove's side.
+- `hand_type:=both` publishes per hand on `/airglove/pair{N}/{side}_hand/joint_states`. To watch one of them, relay it
+  (package `ros-jazzy-topic-tools`) and run `hand_view.launch.py gui:=false`:
+  `ros2 run topic_tools relay /airglove/pair1/left_hand/joint_states /airglove/pair1/joint_states`
+- `model` is any hand folder of `dexhand_description` (`orca_hand_v2`, `allegro_hand`, `tesollo_dg5f`, ...). In that
+  folder it uses the first of `<model>_<side>.urdf`, `<model>.urdf`, `urdf/<side>.urdf`, or the only `*<side>.urdf`
+  (also under `urdf/`). For folders with several variants per side, pass `urdf:=` (absolute or relative to
+  `dexhand_description`, `{side}` = left/right).
+- The hand folders need no install: py_airglove_sdk downloads them on first use into `~/.cache/py_airglove_sdk/`. The
+  hand's original meshes are also downloaded once into the user cache; without them rviz shows no meshes.
+- Relative mesh paths are rewritten to `file://` URIs. rviz (`rviz:=false` to skip it) uses one config whose fixed frame
+  is the URDF's root link.
+
 All hands can also be previewed in the browser at [whats-lab.github.io/Py_AirGlove_SDK](https://whats-lab.github.io/Py_AirGlove_SDK/).
-In that folder it uses the first of `<model>_<side>.urdf`, `<model>.urdf`, `urdf/<side>.urdf`, or the only
-`*<side>.urdf` (also under `urdf/`); for folders with several variants per side, pass `urdf:=` (absolute or
-relative to dexhand-description, `{side}` = left/right). The hand folders (RoboticsHandURDF_Assets) need no install: py_airglove_sdk downloads them on first use into `~/.cache/py_airglove_sdk/`. The hand's original meshes are downloaded once into the user cache as well; without them rviz shows no meshes. Relative mesh paths are rewritten to `file://` URIs, and
-rviz (`rviz:=false` to skip it) uses one config whose fixed frame is the URDF's root link. `retargeting.launch.py` also takes the driver parameters below
-(`pair`, `listen_port`, `spine_port`, `publish_hz`, `haptics_timeout`) when `driver:=true`.
-`pair` picks the Spine pair to connect to (1 when omitted). Spine sends every pair to one port (`listen_port`), and only one
-process on the PC can receive on it, so several pairs share one driver: `driver.launch.py pair:=[1,3]` runs one node per
-pair (`airglove_driver_pair1`, `airglove_driver_pair3`); a pair that fails to start is logged and skipped, the others keep
-running. Start one `retargeting.launch.py pair:=N driver:=false` per pair, each with its own `retarget` and `robot_urdf`
-(node `airglove_retargeting_pair{N}`). A second driver, or a non-ROS AirGlove app, on the same PC fails with `bind ... failed`.
+
+### Pairs
+
+`pair` picks the Spine pair to connect to (1 when omitted). `retargeting.launch.py` also takes the driver parameters
+below (`pair`, `listen_port`, `spine_port`, `publish_hz`, `haptics_timeout`) when `driver:=true`.
+
+Pairs that Spine sends to the same port (`listen_port`) share one driver, because only one process on the PC can receive
+on a port. `driver.launch.py pair:=[1,3]` runs one node per pair (`airglove_driver_pair1`, `airglove_driver_pair3`). A
+pair that fails to start is logged and skipped, and the others keep running. Pairs that Spine sends to different ports
+(`--osc-pair-ports`) need one driver each.
+
+Start one `retargeting.launch.py pair:=N driver:=false` per pair, each with its own `retarget` and `robot_urdf` (node
+`airglove_retargeting_pair{N}`). A second driver, or a non-ROS AirGlove app, on the same port fails with
+`bind ... failed`.
+
+### Parameters
 
 | Node | Parameters |
 |---|---|
@@ -135,13 +157,13 @@ running. Start one `retargeting.launch.py pair:=N driver:=false` per pair, each 
 | `airglove_retargeting` | `hand_type` (`left`\|`right`\|`both`), `retarget` (`dex:orca`), `robot_urdf` (zero-fills non-retargeted joints), `pair` (1), `input_namespace` (empty = `/airglove/pair{N}`) |
 | `safety_gate` | `robot_description` (required), `limits_override`, `timeout` (0.2 s), `output_hz` (100), `enable_deadman` (false) — sub `~/command_raw` → pub `~/command_safe`; srv `~/estop`, `~/reset`; sub `~/enable` |
 
-`safety_gate` is one layer of defence, not the last: the hardware e-stop and motor limits have the final say. Make the gate the only publisher of the driver's command topic. With a ros2_control driver its command limits enforce position and velocity, and the gate adds watchdog, deadman and e-stop; with other drivers the gate also does the clamping.
+`safety_gate` does not replace the hardware e-stop and motor limits. Make the gate the only publisher of the driver's command topic. With a ros2_control driver its command limits enforce position and velocity, and the gate adds watchdog, deadman and e-stop; with other drivers the gate also does the clamping.
 
 ## Compatibility
 
-Spine **3.0.0** (OSC protocol 3) through AirGlove-Client 1.0.0. Spine and `airglove_driver` must run
-on the same machine. Spine 2.x is not supported: for Spine below 2.3.1 use whatslab-ros2 0.1.0
-(`atlas_hand`); Spine 2.3.x is not supported by any release.
+Spine **3.0.0** (OSC protocol 3) through AirGloveClient_SDK 1.0.0. Spine and `airglove_driver` must run
+on the same machine. Spine 2.x is not supported. For Spine below 2.3.1 use tag `v0.1.0` of this
+repository (`atlas_hand`, then named whatslab-ros2). Spine 2.3.x is not supported by any release.
 
 Moving from 0.1.0 (`atlas_hand`):
 
